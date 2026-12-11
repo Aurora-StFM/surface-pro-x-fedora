@@ -67,6 +67,46 @@ working install is in [Handover](development/Handover.md).
   report the turnip GMEM corruption to Mesa.
 - **Cameras** and **LTE**.
 
+## Longer term
+
+- **Atomic image, Aurora-style.** An image-based (bootc/rpm-ostree) system
+  for the Surface Pro X, for the stability of atomic updates and rollbacks:
+  as close as possible to [Aurora](https://getaurora.dev) (Universal Blue's
+  KDE image), including the software it ships, plus this kit's packages.
+  Things to work out:
+  - **Base.** Aurora's Fedora-based images are x86 only, and Aurora Helium
+    LTS, the CentOS-based edition that had arm64 images, has been archived.
+    So the plan is an Aurora-like image of our own on Fedora's arm64 Kinoite
+    base image, reusing Aurora's build scripts and configuration. Universal
+    Blue's `ublue-os/aurora` COPR builds for aarch64; their general
+    `ublue-os/packages` COPR has only a few aarch64 builds, so some of Aurora's
+    extras will need building for arm64. To check first: whether Universal
+    Blue's `base-main` image is published for arm64, which would be a closer
+    starting point than plain Kinoite.
+  - **Kernel and boot.** `kernel-spx` replaces the stock kernel inside the
+    image, with the initramfs built at image build time. The kit's
+    kernel-install plugin doesn't run on ostree; ostree adds a `devicetree`
+    line to the boot entry itself when a kernel ships one, which needs
+    checking with this GRUB setup.
+  - **Everything in `/usr/local` and `tools/`** (the sensor stack, the iptsd
+    build) has to become proper packages, since `/usr` is read-only.
+  - **Files from Windows** (sensor DSP firmware and configuration) can't be in
+    a published image; they'd go under `/etc` or `/var` with the firmware
+    search path pointed there.
+  - **Install:** the dual-boot installer copies the running system today; an
+    atomic system would be installed with bootc instead.
+- **Surface Pro X helper app.** A small settings and status app, along the
+  lines of ROG Control Center for ASUS laptops, for this device's quirks:
+  - restart the pieces that need it (audio DSP, sensors, touch/iptsd) and
+    show their state
+  - switches for the kit's options (book posture as tablet mode, the light
+    sensor driver)
+  - Surface Pen: pairing over Bluetooth (the eraser/top button), and mapping
+    the pen's buttons
+  - Probably Qt/Kirigami to fit KDE, with a small polkit-authorised helper for
+    the actions that need root. KDE's own drawing tablet settings may already
+    cover part of the pen button mapping.
+
 ## Recently done
 
 - Kernel-spx 6.18.3-14: the Type Cover's "book" state no longer counts as
