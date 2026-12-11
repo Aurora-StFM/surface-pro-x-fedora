@@ -1,6 +1,6 @@
-# Building on Windows with WSL
+# Building on Windows (WSL)
 
-Use this instead of [Step 1 in the README](../README.md#step-1-build-the-image-on-a-fedora-pc) if your build PC runs Windows. The kit runs inside Fedora on WSL2. Once the image is on a USB drive, continue with [Step 2](../README.md#step-2-prepare-windows-on-the-surface).
+Use this instead of [Building](Building.md) if your build PC runs Windows. The kit runs inside Fedora on WSL2. Once the image is on a USB drive, continue with [Installation](Installation.md).
 
 You need about 50 GB free disk space and a 16 GB or larger USB drive. A fast PC builds the kernel in about 20–30 minutes. The image step runs ARM programs under emulation and takes another 20–40 minutes.
 
@@ -66,6 +66,6 @@ Open `\\wsl$\FedoraLinux-44\home\<you>\surface-pro-x-fedora\out\` in Explorer. T
 
 ## Rebuilding later
 
-The cheat sheet in [`build-and-update.md`](build-and-update.md) works the same in WSL. To copy the new RPMs to the Surface, either use `scp` from the WSL shell or open the `out\rpms\` folder through `\\wsl$\` in Explorer and copy them to a USB stick.
+The cheat sheet in [Updating](Updating.md) works the same in WSL. To copy the new RPMs to the Surface, either use `scp` from the WSL shell or open the `out\rpms\` folder through `\\wsl$\` in Explorer and copy them to a USB stick.
 
-Next: [Step 2: Prepare Windows on the Surface](../README.md#step-2-prepare-windows-on-the-surface).
+Next: [Installation](Installation.md).

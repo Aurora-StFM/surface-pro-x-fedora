@@ -8,13 +8,13 @@
 #   ./setup-sensors.sh /run/media/$USER/<stick>/spx-windows-drivers
 #
 # The argument is the folder of Windows driver packages copied with the
-# README's "Copy files from Windows" step. It must contain
+# "Copy files from Windows" step in docs/hardware/Sensors.md. It must contain
 # surfaceprox_subextscss.inf_arm64_* (qcslpi8180.mbn) and
 # surfaceprox_sensorsconfig.inf_arm64_* (the sensor JSON configuration).
 #
 # Needs a kernel-spx with the SLPI device tree patch (0004) and
 # CONFIG_QCOM_FASTRPC (kernel-spx 6.18.3-7 or later from this kit, or the
-# test DTB from docs/hardware-findings.md).
+# test DTB from docs/development/Hardware-findings.md).
 #
 # Everything built from source goes to /usr/local and does not touch Fedora's
 # packages. Undo with: ./setup-sensors.sh --remove
