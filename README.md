@@ -103,6 +103,8 @@ The details and priorities are in the [Roadmap](docs/Roadmap.md).
 - [ ] Proximity sensor, compass together with the accelerometer
 - [ ] Audio DSP at boot, microphones
 - [ ] Cameras, LTE
+- [ ] Atomic image in the style of Aurora
+- [ ] Helper app for the Surface's quirks and the Surface Pen
 
 ## License
 
