@@ -36,6 +36,12 @@ case "$COMMAND" in
         fi
 
         install -D -m 0644 "$MODDIR/dtb/$DTB_REL" "$BOOTDIR/dtb-$KERNEL_VERSION/$DTB_REL"
+        # Fedora's 20-grub.install copies every device tree the kernel
+        # builds (about 79 MB) to /boot/dtb-<version>; on a 1 GiB /boot that
+        # leaves room for only two or three kernels. Keep just this one.
+        dtbdir="$BOOTDIR/dtb-$KERNEL_VERSION"
+        find "$dtbdir" -type f ! -path "$dtbdir/$DTB_REL" -delete 2>/dev/null
+        find "$dtbdir" -mindepth 1 -type d -empty -delete 2>/dev/null
 
         shopt -s nullglob
         entries=("$BOOTDIR"/loader/entries/*-"$KERNEL_VERSION".conf)

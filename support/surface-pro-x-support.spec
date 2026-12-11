@@ -1,5 +1,5 @@
 Name:           surface-pro-x-support
-Version:        1.14
+Version:        1.15
 Release:        1
 Summary:        Fedora integration for the Microsoft Surface Pro X
 License:        MIT
@@ -25,6 +25,7 @@ Source18:       51-surface-pro-x-audio.conf
 Source19:       surface-pro-x-audio-sleep
 Source20:       surface-pro-x-audio-sleep.service
 Source21:       surface-pro-x-touch-resume.service
+Source22:       surface-pro-x-tcs3430.conf
 
 Requires:       systemd-udev
 Requires:       dracut
@@ -79,6 +80,7 @@ ln -s ../surface-pro-x-audio-sleep.service %{buildroot}/usr/lib/systemd/system/s
 install -Dm0644 %{SOURCE21} %{buildroot}/usr/lib/systemd/system/surface-pro-x-touch-resume.service
 ln -s ../surface-pro-x-touch-resume.service %{buildroot}/usr/lib/systemd/system/sleep.target.wants/surface-pro-x-touch-resume.service
 install -Dm0644 %{SOURCE6} %{buildroot}/usr/lib/systemd/system-preset/50-surface-pro-x.preset
+install -Dm0644 %{SOURCE22} %{buildroot}/usr/lib/modprobe.d/surface-pro-x-tcs3430.conf
 install -Dm0755 %{SOURCE7} %{buildroot}/usr/sbin/surface-pro-x-install
 install -Dm0755 %{SOURCE8} %{buildroot}/usr/sbin/surface-pro-x-diag
 mkdir -p %{buildroot}/var/lib/rmtfs
@@ -100,6 +102,7 @@ fi
 
 %files
 /usr/lib/kernel/install.d/95-surface-pro-x.install
+/usr/lib/modprobe.d/surface-pro-x-tcs3430.conf
 /usr/lib/dracut/dracut.conf.d/90-surface-pro-x.conf
 %dir /usr/lib/systemd/system/rmtfs.service.d
 /usr/lib/systemd/system/rmtfs.service.d/90-surface-pro-x.conf
@@ -130,6 +133,14 @@ fi
 /usr/share/alsa/ucm2/conf.d/sdm845/sdm845.conf
 
 %changelog
+* Fri Dec 11 2026 Surface Pro X Fedora kit <spx@localhost> - 1.15-1
+- Blacklist the tcs3430 ambient light sensor driver: system sleep hangs
+  while it is loaded (kernel-spx -12 and -13), cause not found yet. An
+  empty /etc/modprobe.d/surface-pro-x-tcs3430.conf turns it back on
+- Boot entries: keep only the Surface Pro X device tree in
+  /boot/dtb-<version>. Fedora's kernel-install copies every device tree
+  the kernel builds (about 79 MB per kernel), which filled the 1 GiB /boot
+
 * Fri Oct 30 2026 Surface Pro X Fedora kit <spx@localhost> - 1.14-1
 - Boot entries: when a kernel is removed, also remove its entries named
   after the image's temporary machine id (they were left behind and showed

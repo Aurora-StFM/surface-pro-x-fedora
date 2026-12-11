@@ -29,7 +29,7 @@ The kit packages all of this the Fedora way, as signed RPMs plus a few integrati
 | Screen rotation (accelerometer) | Works with kernel-spx 6.18.3-7 or later and `tools/setup-sensors.sh`. See [Sensors](#sensors-screen-rotation) |
 | Compass | Works on its own, but not together with the accelerometer yet |
 | Lid switch (closing the Type Cover) | Testing: kernel-spx 6.18.3-8 or later (device tree patch 0006) |
-| Ambient light | Works with kernel-spx 6.18.3-13 or later (TCS3430 driver, patch 0010). KDE's automatic brightness reads it through iio-sensor-proxy. Calibrate with `tcs3430.lux_coef`. Kernel -12 hangs on sleep with this driver loaded; -13 skips the driver's sleep steps while that is investigated |
+| Ambient light | The sensor reads correctly (TCS3430 driver, patch 0010), but sleep hangs while the driver is loaded, so `surface-pro-x-support` 1.15 blacklists it. To use it anyway and give up sleep: `sudo touch /etc/modprobe.d/surface-pro-x-tcs3430.conf`. See [`docs/roadmap.md`](docs/roadmap.md) |
 | Proximity | Not working yet |
 | Cameras, LTE | Not working yet. See `docs/hardware-findings.md` |
 | GTK 4 apps (GNOME apps, Flatpaks) | Can draw with corrupted, displaced tiles (GTK's Vulkan renderer, turnip on the Adreno 680). Per app: `GSK_RENDERER=ngl <app>` or `TU_DEBUG=sysmem`. See `docs/hardware-findings.md`. |
@@ -44,6 +44,7 @@ The kit packages all of this the Fedora way, as signed RPMs plus a few integrati
 | `kernel/` | Cross-compiles the kernel and packages it as `kernel-spx` (aarch64 RPM). `fedora.config` adds SELinux and other settings Fedora needs. Patches in `kernel/patches/` are applied before building. |
 | `firmware/` | Packages the firmware as `surface-pro-x-firmware` |
 | `support/` | `surface-pro-x-support`: boot-entry plugin, initramfs settings, rmtfs fix, service presets, the `surface-pro-x-install` dual-boot installer and the `surface-pro-x-diag` diagnostics tool |
+| `docs/roadmap.md` | What's left to do, in order of priority |
 | `docs/hardware-findings.md` | What the Windows export showed about audio, cameras and sensors, and the plan for each |
 | `windows/` | `Collect-SurfaceProXInfo.ps1`: exports device, ACPI and driver information from Windows on the Surface |
 | `image/build-image.sh` | Downloads and verifies the Fedora KDE image, installs the packages into it, and removes the stock kernel |
