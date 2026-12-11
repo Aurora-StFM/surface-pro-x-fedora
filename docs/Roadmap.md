@@ -25,16 +25,6 @@ working install is in [Handover](development/Handover.md).
     unbinding the driver instead of unloading it, powering the chip off from
     the probe path and leaving it off, and checking the I2C controller's
     (`888000.i2c`) runtime PM state around suspend.
-- **KWin tablet mode at login.** In laptop position the screen sometimes
-  rotates, although "Only when in tablet mode" is set. The cover's tablet-mode
-  switch works, and KWin follows it once the cover has been folded. Suspected
-  cause: KWin starts before the switch device exists, falls back to guessing
-  from the input devices (touchscreen, no touchpad yet: "tablet"), and doesn't
-  read the switch's state when it appears. To confirm: right after login,
-  without folding the cover, `busctl --user get-property org.kde.KWin
-  /org/kde/KWin org.kde.KWin.TabletModeManager tabletMode`. If that is `b
-  true`, load the Surface aggregator and KIP drivers in the initramfs so the
-  switch exists before KWin starts.
 - **Smaller kernels on /boot.** The installer makes a 1 GiB `/boot`. Each
   kernel's initramfs is 168 MB because it's built generic (`hostonly="no"`),
   so the same system boots from USB and from the internal drive. After
@@ -67,7 +57,10 @@ working install is in [Handover](development/Handover.md).
   - "Memory_map_regions failed" on the first stream after the DSP starts
   - pause/play spam to media players when PipeWire starts (low priority)
 - **Sensor DSP crash:** the SLPI's `sensor_process` sometimes crashes,
-  reliably right after waking from sleep.
+  reliably right after waking from sleep. The DSP restarts itself, and since
+  this kit's `tools/setup-sensors.sh` change, `spx-sensors.service` restarts
+  `hexagonrpcd` and iio-sensor-proxy after it, so rotation comes back. The
+  crash itself is still open.
 - **Spotify x86 under FEX:** shows "Page Unresponsive"; try `--no-sandbox
   --no-zygote`, then a launcher and menu entry.
 - **Vesktop glitches** (only `--disable-gpu-compositing` helps, too slow), and
@@ -75,6 +68,13 @@ working install is in [Handover](development/Handover.md).
 - **Cameras** and **LTE**.
 
 ## Recently done
+
+- Kernel-spx 6.18.3-14: the Type Cover's "book" state no longer counts as
+  tablet mode. The Surface reports "book" whenever it's turned upright with
+  the cover in laptop position, so KDE rotated the screen in laptop use.
+  (The earlier suspicion, KWin guessing tablet mode at login, was wrong.)
+- `tools/setup-sensors.sh`: `spx-sensors.service` restarts after the sensor
+  DSP crashes on resume, instead of staying stopped until a reboot.
 
 - Kernel-spx 6.18.3-13: `tcs3430` `sleep_skip` test switch, lux default 27400
   (calibrated against a phone).

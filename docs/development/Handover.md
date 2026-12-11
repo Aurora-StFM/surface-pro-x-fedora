@@ -17,7 +17,7 @@ on it; the to-do list is the [Roadmap](../Roadmap.md).
 
 | Package | In the kit | Installed on the Surface (11 Dec 2026) |
 |---|---|---|
-| kernel-spx | 6.18.3-13 | 6.18.3-13 (running) and -12 |
+| kernel-spx | 6.18.3-14 (patch 0011, "book" state) | 6.18.3-13 (running) and -12 |
 | surface-pro-x-support | 1.15 | 1.13 (1.14/1.15 built but not installed yet) |
 
 /boot was full on the Surface: generic 168 MB initramfs per kernel plus every
@@ -31,7 +31,7 @@ extra device trees deleted by hand; support 1.15 trims them automatically.
 0007 pinctrl wakeirq dual-edge errata · 0008 WCD934x smart boost clock bit ·
 0009 slim-ngd teardown deadlock on ADSP stop · 0010 TCS3430 light sensor
 driver + DT compatible `ams,tcs3430` (-13: `sleep_skip` test switch,
-lux_coef default 27400).
+lux_coef default 27400) · 0011 tabletsw: KIP "book" state not tablet mode.
 
 ## Status
 
@@ -58,9 +58,16 @@ The prioritised list is in [Roadmap](../Roadmap.md). Most recent work:
   suspend/resume steps skipped) and automatic brightness off. Unloaded:
   sleep works. Blacklisted in support 1.15 until solved; ideas in the roadmap.
 - **Plasma Mobile** was installed once; its leftover config in `~/.config`
-  hid the desktop's "Only when in tablet mode" auto-rotate option. Removed,
-  the option is back. Rotation in laptop position remains (KWin tablet mode
-  at login, see the roadmap).
+  hid the desktop's "Only when in tablet mode" auto-rotate option. Removed.
+- **Rotation in laptop position:** the cover switch driver reports tablet
+  mode for the KIP "book" state, which the Surface sends whenever it's turned
+  upright with the cover in laptop position (read with `cat
+  /sys/bus/surface_aggregator/devices/*/state`: `laptop`, `book`,
+  `folded-back`). Patch 0011 (kernel -14) makes book count as laptop.
+- **Sensors after sleep:** the SLPI crashes on resume, `hexagonrpcd` exits
+  cleanly and `spx-sensors.service` (Restart=on-failure) stayed down, so
+  iio-sensor-proxy had no accelerometer and KDE hid the auto-rotate option.
+  Now Restart=always.
 
 ## Key findings to remember
 

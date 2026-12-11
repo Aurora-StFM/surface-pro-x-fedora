@@ -36,3 +36,6 @@ Known limits:
 - **Accelerometer only for now.** With the compass also enabled, the accelerometer stops delivering data.
 - **The tilt direction may be inverted.** This does not affect screen rotation.
 - **The DSP cannot save its registry.** hexagonrpcd is read-only, so the DSP logs refused writes and works from its in-memory registry.
+- **The sensor DSP crashes after waking from sleep.** It restarts itself, and `spx-sensors.service` restarts `hexagonrpcd` and iio-sensor-proxy after it (installed by `tools/setup-sensors.sh` since December 2026), so rotation comes back after a few seconds.
+
+**Rotation only in tablet mode.** KDE's "Only when in tablet mode" follows the Type Cover's position, which the Surface reports as `laptop`, `closed`, `folded-back`, `folded-canvas`, `book` or `disconnected` (see it with `cat /sys/bus/surface_aggregator/devices/*/state`). The Surface reports `book` whenever it's turned upright with the cover in laptop position, so from kernel-spx 6.18.3-14 `book` counts as laptop mode. To count it as tablet mode again: `echo Y | sudo tee /sys/module/surface_aggregator_tabletsw/parameters/tablet_mode_in_book_state` (applies from the next cover position change).
