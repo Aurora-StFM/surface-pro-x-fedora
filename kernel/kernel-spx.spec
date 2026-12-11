@@ -83,6 +83,12 @@ done
 %ghost %dir /boot/dtb-%{kver}
 
 %changelog
+* Fri Dec 11 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
+- tcs3430: system sleep hung with the driver's suspend/resume steps. New
+  sleep_skip parameter turns each step off at runtime (default: both off,
+  so sleep works while the cause is found); each step is logged
+- tcs3430: lux_coef default 27400, calibrated against a phone lux meter
+
 * Mon Oct 26 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
 - Ambient light sensor: new tcs3430 IIO driver (patch 0010); the device
   tree now describes the sensor as the AMS TCS3430 it is, instead of an

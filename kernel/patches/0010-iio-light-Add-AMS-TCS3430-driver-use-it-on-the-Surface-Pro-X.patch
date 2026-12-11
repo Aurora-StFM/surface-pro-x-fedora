@@ -1,4 +1,4 @@
-From 438757dfa9ae1dbd50fdaa596422d74cc9c74055 Mon Sep 17 00:00:00 2001
+From 1bbc6cd0dc1da4ef41bd3495677df48d7d18b18d Mon Sep 17 00:00:00 2001
 From: Surface Pro X Fedora kit <spx@localhost>
 Date: Mon, 26 Oct 2026 19:46:50 +0100
 Subject: [PATCH] iio: light: Add AMS TCS3430 driver, use it on the Surface Pro
@@ -12,20 +12,26 @@ programmed the chip wrongly and every reading was 0.
 Add a small driver for the TCS3430: X, Y, Z and IR raw channels, and
 illuminance derived from Y with automatic gain (1x to 128x) at a fixed
 200 ms integration time. The lux coefficient is a module parameter, as
-it depends on the glass in front of the sensor.
+it depends on the glass in front of the sensor; the default of 27400 is
+calibrated against a phone lux meter on a Surface Pro X SQ1.
+
+System sleep hangs the Surface with the driver's suspend/resume steps in
+place. The sleep_skip parameter turns each step off at runtime to find
+the cause; by default both are skipped, so the chip keeps running
+through sleep and sleep works while this is investigated.
 ---
  .../boot/dts/qcom/sc8180x-surface-pro-x.dts   |   3 +-
  drivers/iio/light/Kconfig                     |  10 +
  drivers/iio/light/Makefile                    |   1 +
- drivers/iio/light/tcs3430.c                   | 342 ++++++++++++++++++
- 4 files changed, 354 insertions(+), 2 deletions(-)
+ drivers/iio/light/tcs3430.c                   | 371 ++++++++++++++++++
+ 4 files changed, 383 insertions(+), 2 deletions(-)
  create mode 100644 drivers/iio/light/tcs3430.c
 
 diff --git a/arch/arm64/boot/dts/qcom/sc8180x-surface-pro-x.dts b/arch/arm64/boot/dts/qcom/sc8180x-surface-pro-x.dts
-index b3875db6e..063a7763f 100644
+index a0b4abb..3142abf 100644
 --- a/arch/arm64/boot/dts/qcom/sc8180x-surface-pro-x.dts
 +++ b/arch/arm64/boot/dts/qcom/sc8180x-surface-pro-x.dts
-@@ -1222,8 +1222,7 @@ &i2c2 {
+@@ -1171,8 +1171,7 @@
  	pinctrl-0 = <&i2c2_active>, <&i2c2_als_active>;
  
  	als@39 {
@@ -36,7 +42,7 @@ index b3875db6e..063a7763f 100644
  
  		interrupts-extended = <&tlmm 24 IRQ_TYPE_LEVEL_LOW>;
 diff --git a/drivers/iio/light/Kconfig b/drivers/iio/light/Kconfig
-index ac1408d37..f40367dda 100644
+index ac1408d..f40367d 100644
 --- a/drivers/iio/light/Kconfig
 +++ b/drivers/iio/light/Kconfig
 @@ -592,6 +592,16 @@ config TCS3414
@@ -57,7 +63,7 @@ index ac1408d37..f40367dda 100644
  	tristate "TAOS TCS3472 color light-to-digital converter"
  	depends on I2C
 diff --git a/drivers/iio/light/Makefile b/drivers/iio/light/Makefile
-index c0048e0d5..e684f66c5 100644
+index c0048e0..e684f66 100644
 --- a/drivers/iio/light/Makefile
 +++ b/drivers/iio/light/Makefile
 @@ -55,6 +55,7 @@ obj-$(CONFIG_ST_UVIS25)		+= st_uvis25_core.o
@@ -70,10 +76,10 @@ index c0048e0d5..e684f66c5 100644
  obj-$(CONFIG_TSL2583)		+= tsl2583.o
 diff --git a/drivers/iio/light/tcs3430.c b/drivers/iio/light/tcs3430.c
 new file mode 100644
-index 000000000..89080137f
+index 0000000..84cb069
 --- /dev/null
 +++ b/drivers/iio/light/tcs3430.c
-@@ -0,0 +1,342 @@
+@@ -0,0 +1,371 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * AMS TCS3430 XYZ tristimulus colour and ambient light sensor
@@ -136,10 +142,23 @@ index 000000000..89080137f
 +#define TCS3430_HIGH_COUNT	(TCS3430_MAX_COUNT * 9 / 10)
 +#define TCS3430_LOW_COUNT	300
 +
-+static unsigned int lux_coef = 20000;
++static unsigned int lux_coef = 27400;
 +module_param(lux_coef, uint, 0644);
 +MODULE_PARM_DESC(lux_coef,
 +	"Illuminance coefficient: lux = Y * lux_coef / (gain * integration time in ms)");
++
++/*
++ * System sleep hangs the Surface Pro X with this driver bound. sleep_skip
++ * turns the driver's own sleep steps off one at a time, to find out which
++ * one is involved: bit 0 skips powering the chip off on suspend, bit 1
++ * skips setting it up again on resume. It can be changed at runtime.
++ */
++#define TCS3430_SKIP_SUSPEND	BIT(0)
++#define TCS3430_SKIP_RESUME	BIT(1)
++static unsigned int sleep_skip = TCS3430_SKIP_SUSPEND | TCS3430_SKIP_RESUME;
++module_param(sleep_skip, uint, 0644);
++MODULE_PARM_DESC(sleep_skip,
++	"Sleep steps to skip: 1 = suspend, 2 = resume, 3 = both (default), 0 = none");
 +
 +struct tcs3430_gain {
 +	u8 again;	/* CFG1 AGAIN field */
@@ -376,17 +395,33 @@ index 000000000..89080137f
 +static int tcs3430_suspend(struct device *dev)
 +{
 +	struct tcs3430_data *data = iio_priv(dev_get_drvdata(dev));
++	int ret;
 +
++	if (sleep_skip & TCS3430_SKIP_SUSPEND) {
++		dev_info(dev, "suspend: skipped (sleep_skip=%u)\n", sleep_skip);
++		return 0;
++	}
++	dev_info(dev, "suspend: powering off\n");
 +	guard(mutex)(&data->lock);
-+	return tcs3430_power_off(data);
++	ret = tcs3430_power_off(data);
++	dev_info(dev, "suspend: done (%d)\n", ret);
++	return ret;
 +}
 +
 +static int tcs3430_resume(struct device *dev)
 +{
 +	struct tcs3430_data *data = iio_priv(dev_get_drvdata(dev));
++	int ret;
 +
++	if (sleep_skip & TCS3430_SKIP_RESUME) {
++		dev_info(dev, "resume: skipped (sleep_skip=%u)\n", sleep_skip);
++		return 0;
++	}
++	dev_info(dev, "resume: setting up\n");
 +	guard(mutex)(&data->lock);
-+	return tcs3430_init(data);
++	ret = tcs3430_init(data);
++	dev_info(dev, "resume: done (%d)\n", ret);
++	return ret;
 +}
 +
 +static DEFINE_SIMPLE_DEV_PM_OPS(tcs3430_pm_ops, tcs3430_suspend, tcs3430_resume);
@@ -418,4 +453,3 @@ index 000000000..89080137f
 +MODULE_LICENSE("GPL");
 -- 
 2.43.0
-
