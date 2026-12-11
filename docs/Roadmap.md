@@ -74,12 +74,15 @@ working install is in [Handover](development/Handover.md).
   as close as possible to [Aurora](https://getaurora.dev) (Universal Blue's
   KDE image), including the software it ships, plus this kit's packages.
   Things to work out:
-  - **Base.** Aurora's Fedora-based images are x86 only. Aurora Helium LTS
-    (CentOS Stream based, alpha in late 2026) is the first edition with
-    official arm64 images. Fedora publishes arm64 Kinoite base images, so the
-    other route is an Aurora-like image built on Kinoite, reusing Aurora's
-    build scripts and Universal Blue's packages (their COPR only has a few
-    aarch64 builds so far).
+  - **Base.** Aurora's Fedora-based images are x86 only, and Aurora Helium
+    LTS, the CentOS-based edition that had arm64 images, has been archived.
+    So the plan is an Aurora-like image of our own on Fedora's arm64 Kinoite
+    base image, reusing Aurora's build scripts and configuration. Universal
+    Blue's `ublue-os/aurora` COPR builds for aarch64; their general
+    `ublue-os/packages` COPR has only a few aarch64 builds, so some of Aurora's
+    extras will need building for arm64. To check first: whether Universal
+    Blue's `base-main` image is published for arm64, which would be a closer
+    starting point than plain Kinoite.
   - **Kernel and boot.** `kernel-spx` replaces the stock kernel inside the
     image, with the initramfs built at image build time. The kit's
     kernel-install plugin doesn't run on ostree; ostree adds a `devicetree`
