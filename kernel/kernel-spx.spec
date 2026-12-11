@@ -84,6 +84,12 @@ done
 
 %changelog
 * Fri Dec 11 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
+- Tablet mode: the Type Cover's "book" state (Surface turned upright with
+  the cover in laptop position) no longer counts as tablet mode, so the
+  screen doesn't rotate while used as a laptop (patch 0011, new
+  surface_aggregator_tabletsw.tablet_mode_in_book_state parameter)
+
+* Fri Dec 11 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
 - tcs3430: system sleep hung with the driver's suspend/resume steps. New
   sleep_skip parameter turns each step off at runtime (default: both off,
   so sleep works while the cause is found); each step is logged

@@ -127,7 +127,10 @@ ExecStartPost=/bin/sh -c 'sleep 8; systemctl --no-block restart iio-sensor-proxy
 # hexagonrpcd logs every refused registry write (hundreds of lines per boot).
 StandardOutput=null
 StandardError=null
-Restart=on-failure
+# The sensor DSP can crash and restart itself (reliably after waking from
+# sleep). hexagonrpcd then exits cleanly, which on-failure wouldn't restart.
+Restart=always
+RestartSec=5
 
 [Install]
 WantedBy=multi-user.target
