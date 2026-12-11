@@ -1,26 +1,17 @@
-# Handover: Fedora KDE on the Surface Pro X
+# Handover
 
-Context for continuing this project in a new chat. Attach this file and the
-kit (or give the chat access to the GitHub repo) and say what to work on next.
+The current state of the maintainer's Surface Pro X install and the most
+recent work, for picking things up in a new session. Read
+[`AGENTS.md`](../../AGENTS.md) first for how the kit is built and how to work
+on it; the to-do list is the [Roadmap](../Roadmap.md).
 
 ## Setup
 
 - **Device:** Microsoft Surface Pro X, SQ1 (SC8180X), Adreno 680. Fedora 44 KDE
   (Plasma 6.7.5) on its own NVMe, dual-boot with Windows. User `spx`,
-  hostname `fedoraARM64`.
-- **Build PC:** Fedora x86 laptop (Ubuntu distrobox available). The kit is
-  cloned at `~/surface-pro-x-fedora`; see `docs/build-and-update.md`.
-- **Repo:** github.com/Aurora-StFM/surface-pro-x-fedora. Commits as
-  `Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>`.
-- **Kit:** `build.sh deps|kernel|support|firmware|image`. Kernel is
-  linux-surface/kernel at commit `3d83d8ff8b3c` (6.18.3), patches in
-  `kernel/patches/` applied with `git apply` by `kernel/build-kernel.sh`,
-  extra config in `kernel/fedora.config`, package release in `config.env`
-  (`KERNEL_PKG_RELEASE`). Device tree: `arch/arm64/boot/dts/qcom/sc8180x-surface-pro-x.dts`.
-  Support package: `support/surface-pro-x-support.spec`, files in `support/files/`.
-- **Working style:** the user runs commands on the Surface and pastes output.
-  Give copy-paste blocks; scripts are delivered as files (remind `chmod +x`).
-  Avoid `timeout` around commands that prompt for sudo (it locked the terminal).
+  hostname `fedoraARM64`. `/boot` is the installer's 1 GiB ext4 partition.
+- **Build PC:** Fedora x86 laptop (Ubuntu distrobox available), kit cloned at
+  `~/surface-pro-x-fedora`; see [Updating](../Updating.md).
 
 ## Versions
 
@@ -59,7 +50,7 @@ lux_coef default 27400).
 
 ## Open work
 
-The prioritised list is in [`roadmap.md`](roadmap.md). Most recent work:
+The prioritised list is in [Roadmap](../Roadmap.md). Most recent work:
 
 - **Light sensor vs. sleep.** With `tcs3430` loaded, sleep hangs (screen and
   backlight off, Type Cover stays in standby, only the power button helps),
@@ -73,7 +64,7 @@ The prioritised list is in [`roadmap.md`](roadmap.md). Most recent work:
 
 ## Key findings to remember
 
-Details are in `docs/hardware-findings.md`. In short:
+Details are in [Hardware findings](Hardware-findings.md). In short:
 
 - Speaker level: WCD934x boost clock bit (0008) and PipeWire using S24 on a
   16-bit SLIMbus path (WirePlumber rule forces S16LE).

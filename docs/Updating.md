@@ -1,8 +1,20 @@
-# Build and update cheat sheet
+# Updating
+
+How to keep the Surface up to date, and copy-paste blocks for rebuilding the
+kit and installing new packages.
+
+## What updates how
+
+- **Fedora packages:** `sudo dnf upgrade` works normally. Fedora's own kernel is excluded.
+- **Fedora 45 and later:** `dnf system-upgrade` keeps `kernel-spx`.
+- **New Surface kernel:** when linux-surface tags a new `spx/vX.Y.Z`, update `KERNEL_COMMIT` and `KERNEL_VERSION` in `config.env`. Then run `./build.sh kernel`, copy the new `kernel-spx-*.rpm` to the Surface, and run `sudo dnf install ./kernel-spx-*.rpm`. The signing key is already trusted there. The previous kernel stays in the GRUB menu as a fallback.
+  - You may also need newer `BASE_CONFIG_URL` and `SPX_CONFIG_URL` pins. Copy them from the `PKGBUILD` in [linux-surface/aarch64-packages](https://github.com/linux-surface/aarch64-packages/tree/main/linux-surface).
+
+## Rebuild and update cheat sheet
 
 Copy-paste blocks for rebuilding the kit and updating the Surface. The build
 machine is any x86 or ARM PC with Fedora, native or in WSL2 on Windows (see
-[`using-wsl.md`](using-wsl.md) for the WSL setup). The examples use a native
+[Building on Windows (WSL)](Building-on-Windows.md)). The examples use a native
 Fedora x86 PC with the kit in `~/surface-pro-x-fedora`.
 
 ## 1. One-time setup of a build PC

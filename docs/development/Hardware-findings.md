@@ -1,4 +1,6 @@
-# Surface Pro X (SQ1) hardware findings
+# Hardware findings
+
+Notes on the Surface Pro X (SQ1) hardware.
 
 From the Windows exports of 16 October 2026 (`SurfaceProX-windows-info-20261016-085630.zip` and `-121025.zip`, the second with the Surface driver folders), the decompiled DSDT, the Windows driver INFs and calibration files, the ADSP firmware, and the linux-surface `spx/v6.18.3` device tree.
 

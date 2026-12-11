@@ -2,8 +2,8 @@
 
 What's left to do, roughly in order of priority. Finished items move to
 "Recently done" at the bottom; the details of how things work are in
-[`hardware-findings.md`](hardware-findings.md), and the current state of the
-working install is in [`handover.md`](handover.md).
+[Hardware findings](development/Hardware-findings.md), and the current state of the
+working install is in [Handover](development/Handover.md).
 
 ## Next up
 
@@ -87,4 +87,4 @@ working install is in [`handover.md`](handover.md).
   TCS3430, not the APDS9960 the device tree described).
 - Support 1.12/1.13: audio DSP stopped around sleep; touch restarted after
   resume.
-- README builds on a native Fedora PC; WSL steps in `docs/using-wsl.md`.
+- README builds on a native Fedora PC; WSL steps in [Building on Windows (WSL)](Building-on-Windows.md).
