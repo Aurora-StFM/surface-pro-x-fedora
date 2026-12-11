@@ -24,10 +24,14 @@ kit (or give the chat access to the GitHub repo) and say what to work on next.
 
 ## Versions
 
-| Package | In the kit | Installed on the Surface |
+| Package | In the kit | Installed on the Surface (11 Dec 2026) |
 |---|---|---|
-| kernel-spx | 6.18.3-12 (patch 0010, TCS3430) | 6.18.3-11 |
-| surface-pro-x-support | 1.13 | 1.11 package + manual copies of the 1.12/1.13 sleep and touch-resume services in `/etc/systemd/system/` (remove after installing 1.13: `sudo systemctl disable surface-pro-x-audio-sleep surface-pro-x-touch-resume` and delete the two files in /etc) |
+| kernel-spx | 6.18.3-13 | 6.18.3-13 (running) and -12 |
+| surface-pro-x-support | 1.15 | 1.13 (1.14/1.15 built but not installed yet) |
+
+/boot was full on the Surface: generic 168 MB initramfs per kernel plus every
+device tree copied to /boot (79 MB per kernel). Old kernels removed and the
+extra device trees deleted by hand; support 1.15 trims them automatically.
 
 ## Kernel patches
 
@@ -35,7 +39,8 @@ kit (or give the chat access to the GitHub repo) and say what to work on next.
 0004 SLPI sensor DSP · 0005 spi-hid wait for ready · 0006 lid switch DT ·
 0007 pinctrl wakeirq dual-edge errata · 0008 WCD934x smart boost clock bit ·
 0009 slim-ngd teardown deadlock on ADSP stop · 0010 TCS3430 light sensor
-driver + DT compatible `ams,tcs3430`.
+driver + DT compatible `ams,tcs3430` (-13: `sleep_skip` test switch,
+lux_coef default 27400).
 
 ## Status
 
@@ -52,40 +57,19 @@ driver + DT compatible `ams,tcs3430`.
   breaking playback). Vesktop glitches remain (only --disable-gpu-compositing
   helps, too slow).
 
-## In progress
+## Open work
 
-1. **Ambient light sensor.** i2c0 0x39 is an AMS TCS3430 (ID 0xdc), not an
-   APDS9960. Confirmed working by hand (`tools/als-test.sh`). Patch 0010 adds
-   a `tcs3430` IIO driver (in_illuminance_input from Y, autogain 1x-128x,
-   200 ms, `lux_coef` module parameter default 20000). Compiled for arm64,
-   not yet tested on the device. Next: user builds/installs -12, checks
-   `in_illuminance_input` and `monitor-sensor`, enables KDE "Automatically
-   adapt to environment" (under Display brightness), calibrates lux_coef
-   against a phone lux meter.
-2. **KDE tablet mode / auto-rotate.** The tablet-mode switch ("Microsoft
-   Surface KIP Tablet Mode Switch", event19) and KWin's
-   `org.kde.KWin.TabletModeManager.tabletMode` both follow the cover.
-   `~/.config/kwinoutputconfig.json` has `"autoRotation": "InTabletMode"`
-   for eDP-1. Yet the screen rotates in laptop position, the Display
-   settings page has no auto-rotate option, Plasma's touch-mode spacing
-   never appears, and the on-screen keyboard appears in both modes.
-   Hypothesis: touching the screen flips KWin into tablet mode. Pending test:
-   read `tabletMode` before/after a screen tap in laptop position; list
-   `/usr/lib64/qt6/plugins/sensors/` and run `kcmshell6 kcm_kscreen` with
-   `QT_LOGGING_RULES="qt.sensors*=true;kcm_kscreen*=true;kscreen*=true"`.
+The prioritised list is in [`roadmap.md`](roadmap.md). Most recent work:
 
-## Open items (user's priority)
-
-1. Sensors (above), then proximity (ADUX1080 behind the SLPI) and compass
-   together with the accelerometer (with both enabled the accelerometer stops).
-2. Spotify x86 under FEX (shows "Page Unresponsive"; try --no-sandbox
-   --no-zygote, launcher + menu entry; `~/spotify-x86`).
-3. Later: audio autostart, microphones, phantom headphone jack (MBHC),
-   "Memory_map_regions failed" on the first stream after ADSP start,
-   occasional SLPI `sensor_process` crash, Vesktop glitches, report the
-   turnip GMEM bug to Mesa, cameras, LTE.
-4. Pause/play spam to media players when PipeWire starts (evtest on the
-   jack device showed nothing; low priority).
+- **Light sensor vs. sleep.** With `tcs3430` loaded, sleep hangs (screen and
+  backlight off, Type Cover stays in standby, only the power button helps),
+  also with `pm_test=devices` and with kernel -13's `sleep_skip=3` (driver's
+  suspend/resume steps skipped) and automatic brightness off. Unloaded:
+  sleep works. Blacklisted in support 1.15 until solved; ideas in the roadmap.
+- **Plasma Mobile** was installed once; its leftover config in `~/.config`
+  hid the desktop's "Only when in tablet mode" auto-rotate option. Removed,
+  the option is back. Rotation in laptop position remains (KWin tablet mode
+  at login, see the roadmap).
 
 ## Key findings to remember
 
