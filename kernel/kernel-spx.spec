@@ -87,6 +87,9 @@ done
 - Audio on a display on the bottom USB-C port (patch 0015): DisplayPort
   playback link from the DSP to dp0, a MultiMedia4 stream for it, and a
   "DP0 Jack" in the sdm845 machine driver. Needs surface-pro-x-support 1.16
+- surface_usbc_altmode handles USB-C events that arrive during sleep after
+  resume (freezable workqueue), not while the PHYs may be unclocked
+  (patch 0016)
 
 * Sat Dec 12 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
 - External displays work (tested on -16 with a USB-C hub and a 3440x1440

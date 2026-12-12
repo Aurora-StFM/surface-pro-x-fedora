@@ -68,6 +68,14 @@ working install is in [Handover](development/Handover.md).
   --no-zygote`, then a launcher and menu entry.
 - **Vesktop glitches** (only `--disable-gpu-compositing` helps, too slow), and
   report the turnip GMEM corruption to Mesa.
+- **Long sleeps hang.** After hours asleep the Surface doesn't wake (black
+  screen, Type Cover unpowered, only holding the power button helps); short
+  sleeps work. It happened before kernel -16 too. The journal stops at
+  `PM: suspend entry`, so `tools/sleep-log.sh` logs each sleep and wake-up
+  (wakeup interrupt, wakeup sources, sleep counters, battery) to a file that
+  survives the forced restart. Also seen on the way into sleep: stopping
+  the ADSP floods SLIMbus errors and crashes it, and the SLPI crashes, which
+  aborts the first suspend attempt.
 - **External displays (DisplayPort over USB-C).** The Surface Pro X has no
   pmic_glink; its embedded controller (SAM) reports USB-C and DisplayPort
   events itself, in target category 0x1b (USC), and Windows translates them
