@@ -83,6 +83,13 @@ done
 %ghost %dir /boot/dtb-%{kver}
 
 %changelog
+* Sat Dec 12 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
+- Tablet mode: the "book" state keeps the previous mode instead of always
+  meaning laptop mode. The Surface also reports "book" when it's turned
+  upright as a tablet (from "folded-back"), so -14 rotated the screen back
+  to landscape in tablet use. Replaces -14's tablet_mode_in_book_state
+  parameter (patch 0011)
+
 * Fri Dec 11 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
 - Tablet mode: the Type Cover's "book" state (Surface turned upright with
   the cover in laptop position) no longer counts as tablet mode, so the

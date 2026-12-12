@@ -109,10 +109,12 @@ working install is in [Handover](development/Handover.md).
 
 ## Recently done
 
-- Kernel-spx 6.18.3-14: the Type Cover's "book" state no longer counts as
-  tablet mode. The Surface reports "book" whenever it's turned upright with
-  the cover in laptop position, so KDE rotated the screen in laptop use.
-  (The earlier suspicion, KWin guessing tablet mode at login, was wrong.)
+- Kernel-spx 6.18.3-15: the Type Cover's "book" state keeps the previous
+  mode. The Surface reports "book" whenever it's turned upright, from laptop
+  as well as from tablet use; counting it as tablet mode rotated the screen
+  in laptop use (before -14), counting it as laptop mode snapped tablets back
+  to landscape (-14). (The earlier suspicion, KWin guessing tablet mode at
+  login, was wrong.)
 - `tools/setup-sensors.sh`: `spx-sensors.service` restarts after the sensor
   DSP crashes on resume, instead of staying stopped until a reboot.
 

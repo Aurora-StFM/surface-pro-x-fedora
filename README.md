@@ -46,7 +46,7 @@ Tested on an SQ1, last updated December 2026.
 | Touchscreen | Single-touch works out of the box. Multitouch and pen need [iptsd](https://github.com/linux-surface/iptsd): run `tools/setup-touch.sh` (testing). See [Touch and pen](docs/hardware/Touch-and-pen.md) |
 | Bluetooth | Works with `surface-pro-x-support` 1.7 or later, which gives the controller an address at boot (see [Troubleshooting](docs/Troubleshooting.md)) |
 | Audio | Speakers work (experimental): kernel-spx 6.18.3-9 and `surface-pro-x-support` 1.9; the DSP is still started by hand. See [Audio](docs/hardware/Audio.md) |
-| Screen rotation (accelerometer) | Works with kernel-spx 6.18.3-7 or later and `tools/setup-sensors.sh`. With KDE's "Only when in tablet mode", kernel-spx 6.18.3-14 or later keeps it from rotating when the Surface is turned upright in laptop position. See [Sensors](docs/hardware/Sensors.md) |
+| Screen rotation (accelerometer) | Works with kernel-spx 6.18.3-7 or later and `tools/setup-sensors.sh`. With KDE's "Only when in tablet mode", kernel-spx 6.18.3-15 or later keeps it from rotating when the Surface is turned upright in laptop position, and keeps it rotating when it's turned upright as a tablet. See [Sensors](docs/hardware/Sensors.md) |
 | Compass | Works on its own, but not together with the accelerometer yet |
 | Lid switch (closing the Type Cover) | Testing: kernel-spx 6.18.3-8 or later (device tree patch 0006) |
 | Ambient light | The sensor reads correctly (TCS3430 driver, patch 0010), but sleep hangs while the driver is loaded, so `surface-pro-x-support` 1.15 blacklists it. To use it anyway and give up sleep: `sudo touch /etc/modprobe.d/surface-pro-x-tcs3430.conf`. See the [Roadmap](docs/Roadmap.md) |
