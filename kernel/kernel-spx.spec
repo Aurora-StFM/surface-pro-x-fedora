@@ -90,6 +90,10 @@ done
 - surface_usbc_altmode handles USB-C events that arrive during sleep after
   resume (freezable workqueue), not while the PHYs may be unclocked
   (patch 0016)
+- The EC's performance mode (normal, battery saver, better/best
+  performance) as a platform profile: the platform profile class works
+  without ACPI (patch 0017) and the Surface Pro X gets the platform
+  profile device (patch 0018). CPU frequency governor schedutil from boot
 
 * Sat Dec 12 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
 - External displays work (tested on -16 with a USB-C hub and a 3440x1440
