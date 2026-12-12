@@ -70,8 +70,9 @@ working install is in [Handover](development/Handover.md).
   events itself, in target category 0x1b (USC), and Windows translates them
   with `SurfaceUsbCMuxAcpiFilterDriver.sys`. Partly decoded in
   linux-surface/surface-pro-x issue #35, no code yet. Plan:
-  1. record the events with `tools/ssam-usbc-monitor.py` while plugging a
-     USB-C hub with HDMI, to confirm the layout on this device
+  1. ~~record the events with `tools/ssam-usbc-monitor.py`~~ done: layout,
+     acknowledgement and sequences in
+     [USB-C and DisplayPort](development/USB-C-and-DisplayPort.md)
   2. device tree: enable `mdss_dp0`/`mdss_dp1` and connect them to the
      USB-C QMP PHYs as on the Lenovo Flex 5G; find out what routes the SBU
      (DisplayPort AUX) lines
