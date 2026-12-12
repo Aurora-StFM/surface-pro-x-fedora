@@ -70,14 +70,15 @@ The prioritised list is in [Roadmap](../Roadmap.md). Most recent work:
   cleanly and `spx-sensors.service` (Restart=on-failure) stayed down, so
   iio-sensor-proxy had no accelerometer and KDE hid the auto-rotate option.
   Now Restart=always.
-- **iio-sensor-proxy at 100% CPU and SIGSEGV** after boot: libssc's sync
+- **iio-sensor-proxy at 100% CPU and SIGSEGV** after boot (solved 12 Dec
+  2026, patches built and confirmed on the Surface): libssc's sync
   wait spun (`g_main_context_iteration(..., FALSE)`) while the DSP was slow,
   KWin's ClaimAccelerometer timed out and it re-claimed, the nested D-Bus
   call opened the same sensor again inside the first open, and libssc's
   single `report_id` was overwritten, leaving a handler with a freed context
   (crash at `libssc-sensor.c:371`). Fixed by the patches in `tools/patches/`
   (applied by `setup-sensors.sh`, `--rebuild` to reinstall).
-- **Auto-rotate setting missing after boot** (fixed by re-login): KDE shows
+- **Auto-rotate setting missing after boot** (solved 12 Dec 2026): KDE shows
   it only if KWin's orientation sensor is "available". iio-sensor-proxy owns
   its bus name before finding sensors (libssc's sync calls run the main
   loop meanwhile), KWin reads `HasAccelerometer` = false then, and

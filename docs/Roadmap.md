@@ -109,7 +109,8 @@ working install is in [Handover](development/Handover.md).
 
 ## Recently done
 
-- Sensor stack: iio-sensor-proxy no longer spins at 100% CPU after boot or
+- Sensor stack (confirmed on the Surface, December 2026): iio-sensor-proxy
+  no longer spins at 100% CPU after boot or
   crashes when KWin re-claims the accelerometer. Fixes in libssc (blocking
   wait, one open at a time) and iio-sensor-proxy's SSC accelerometer driver
   (no nested open/close), applied by `tools/setup-sensors.sh` from
