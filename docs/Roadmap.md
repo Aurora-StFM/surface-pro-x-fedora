@@ -141,17 +141,31 @@ working install is in [Handover](development/Handover.md).
     search path pointed there.
   - **Install:** the dual-boot installer copies the running system today; an
     atomic system would be installed with bootc instead.
-- **Surface Pro X helper app.** A small settings and status app, along the
-  lines of ROG Control Center for ASUS laptops, for this device's quirks:
-  - restart the pieces that need it (audio DSP, sensors, touch/iptsd) and
-    show their state
-  - switches for the kit's options (book posture as tablet mode, the light
-    sensor driver)
-  - Surface Pen: pairing over Bluetooth (the eraser/top button), and mapping
-    the pen's buttons
+- **Lambda Manager.** A settings and status app for the Surface Pro X, laid
+  out like Microsoft's Surface app on Windows, plus the kit's own controls
+  (in the spirit of ROG Control Center for ASUS laptops):
+  - **Device:** model, serial number, UEFI, SAM and Type Cover firmware
+    versions, kit package versions; export a diagnostics report
+    (`surface-pro-x-diag`)
+  - **Battery:** charge, health (full vs design capacity, cycle count),
+    charging state, and a charge limit if the EC exposes one (Windows'
+    "Battery limit"/Smart Charging; to be found)
+  - **Pen:** pairing over Bluetooth (the top button), button mapping,
+    pressure curve, pen battery
+  - **Display:** colour profiles (sRGB/vivid, like the Surface app), through
+    KWin
+  - **Audio:** speaker sound presets (PipeWire filter chain), audio DSP state
+    and restart
+  - **Performance:** power mode, driving whatever the power profile check
+    (`tools/power-profile-check.sh`) shows actually works: the EC's
+    performance mode, CPU and GPU frequency limits
+  - **Kit controls:** restart the pieces that need it (audio DSP, sensors,
+    touch/iptsd) and show their state; switches for the kit's options (book
+    posture as tablet mode, the light sensor driver)
   - Probably Qt/Kirigami to fit KDE, with a small polkit-authorised helper for
     the actions that need root. KDE's own drawing tablet settings may already
-    cover part of the pen button mapping.
+    cover part of the pen button mapping. Ships in the support package, and
+    in the atomic image later.
 
 ## Recently done
 
