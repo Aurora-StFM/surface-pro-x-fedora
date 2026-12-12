@@ -1,0 +1,78 @@
+From 7496eaf2d888ce9543a5b7aaa8b1bf19a3b6793d Mon Sep 17 00:00:00 2001
+From: Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>
+Date: Sat, 12 Dec 2026 18:19:49 +0100
+Subject: [PATCH 13/14] drm/msm/dp: Don't halve the link bandwidth needed for
+ wide bus modes
+
+Since commit df9cf852ca30 ("drm/msm/dp: account for widebus and yuv420
+during mode validation"), msm_dp_bridge_mode_valid() halves the pixel
+clock when the controller uses the wide bus, and then uses the halved
+clock for the link bandwidth check as well. The wide bus moves two
+pixels per clock into the controller, but the link still carries every
+pixel, so modes needing up to twice the link's bandwidth were offered
+and gave a black screen.
+
+Keep halving for the maximum pixel clock check, but use the full pixel
+clock for the bandwidth check unless the mode is YUV 420, which really
+does halve the data sent.
+
+Seen on the Surface Pro X: through a USB-C hub (pin assignment D, two
+lanes at HBR2, 8.64 Gbit/s) a 3440x1440 monitor offered 100 Hz, which
+needs about 13 Gbit/s.
+---
+ drivers/gpu/drm/msm/dp/dp_display.c | 21 ++++++++++++++++-----
+ 1 file changed, 16 insertions(+), 5 deletions(-)
+
+diff --git a/drivers/gpu/drm/msm/dp/dp_display.c b/drivers/gpu/drm/msm/dp/dp_display.c
+index d87d47cc7..5071bd70e 100644
+--- a/drivers/gpu/drm/msm/dp/dp_display.c
++++ b/drivers/gpu/drm/msm/dp/dp_display.c
+@@ -929,6 +929,8 @@ enum drm_mode_status msm_dp_bridge_mode_valid(struct drm_bridge *bridge,
+ 	u32 mode_rate_khz = 0, supported_rate_khz = 0, mode_bpp = 0;
+ 	struct msm_dp *dp;
+ 	int mode_pclk_khz = mode->clock;
++	int link_pclk_khz = mode->clock;
++	bool is_yuv_420;
+ 
+ 	dp = to_dp_bridge(bridge)->msm_dp_display;
+ 
+@@ -940,22 +942,31 @@ enum drm_mode_status msm_dp_bridge_mode_valid(struct drm_bridge *bridge,
+ 	msm_dp_display = container_of(dp, struct msm_dp_display_private, msm_dp_display);
+ 	link_info = &msm_dp_display->panel->link_info;
+ 
+-	if ((drm_mode_is_420_only(&dp->connector->display_info, mode) &&
+-	     msm_dp_display->panel->vsc_sdp_supported) ||
+-	     msm_dp_wide_bus_available(dp))
++	is_yuv_420 = drm_mode_is_420_only(&dp->connector->display_info, mode) &&
++		     msm_dp_display->panel->vsc_sdp_supported;
++
++	if (is_yuv_420 || msm_dp_wide_bus_available(dp))
+ 		mode_pclk_khz /= 2;
+ 
+ 	if (mode_pclk_khz > DP_MAX_PIXEL_CLK_KHZ)
+ 		return MODE_CLOCK_HIGH;
+ 
++	/*
++	 * The wide bus only changes how pixels are clocked into the DP
++	 * controller (two per clock); the link still has to carry every
++	 * pixel. Only YUV 420 halves the data sent over the link.
++	 */
++	if (is_yuv_420)
++		link_pclk_khz /= 2;
++
+ 	mode_bpp = dp->connector->display_info.bpc * num_components;
+ 	if (!mode_bpp)
+ 		mode_bpp = default_bpp;
+ 
+ 	mode_bpp = msm_dp_panel_get_mode_bpp(msm_dp_display->panel,
+-			mode_bpp, mode_pclk_khz);
++			mode_bpp, link_pclk_khz);
+ 
+-	mode_rate_khz = mode_pclk_khz * mode_bpp;
++	mode_rate_khz = link_pclk_khz * mode_bpp;
+ 	supported_rate_khz = link_info->num_lanes * link_info->rate * 8;
+ 
+ 	if (mode_rate_khz > supported_rate_khz)
+-- 
+2.43.0
+

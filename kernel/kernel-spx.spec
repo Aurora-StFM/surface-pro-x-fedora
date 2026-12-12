@@ -84,6 +84,16 @@ done
 
 %changelog
 * Sat Dec 12 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
+- External displays work (tested on -16 with a USB-C hub and a 3440x1440
+  monitor at 60 Hz, both ports, both plug orientations)
+- DisplayPort mode filter: the wide bus no longer halves the bandwidth a
+  mode is assumed to need on the link, so modes the link can't carry (100
+  Hz through a hub) are no longer offered and can't give a black screen
+  (patch 0013)
+- Allow HBR3 (8.1 Gbit/s per lane) on both USB-C DisplayPort links; link
+  training falls back to HBR2 if the hub or cable can't do it (patch 0014)
+
+* Sat Dec 12 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
 - External displays over USB-C (patch 0012): new surface_usbc_altmode
   driver turns the EC's USB-C events (orientation, DisplayPort pin
   assignment, hot-plug) into PHY switch and mux settings and DRM hot-plug,

@@ -113,6 +113,17 @@ event is logged as `surface_usbc_altmode ... event N: port P orientation O
 type T pin X hpd H`, so `dmesg` shows what the EC sent while this is being
 tested.
 
+### Results
+
+Kernel -16 with a USB-C hub (HDMI out, pin assignment D) and a 3440x1440
+monitor: hot-plug, orientation and both ports work. 1920x1080 and 3440x1440
+at 60 Hz show a picture; 100 Hz stays black. Two lanes at HBR2 carry 8.64
+Gbit/s, and 3440x1440 at 100 Hz needs about 13. The mode was offered anyway
+because the MSM DP driver halved the pixel clock for the wide bus before its
+link bandwidth check, too (fixed in patch 0013). Without `link-frequencies`
+on the DP output endpoint the driver also caps the link at HBR2; patch 0014
+allows HBR3.
+
 ## What the Windows ACPI tables show
 
 From the DSDT of the 16 October 2026 Windows export, decompiled with `iasl`:

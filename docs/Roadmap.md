@@ -78,12 +78,16 @@ working install is in [Handover](development/Handover.md).
      [USB-C and DisplayPort](development/USB-C-and-DisplayPort.md)
   2. device tree: enable `mdss_dp0`/`mdss_dp1` and connect them to the
      USB-C QMP PHYs as on the Lenovo Flex 5G. Done in kernel -16 (patch
-     0012), testing. The SBU lines are switched outside the SoC (no GPIOs in
+     0012), works. The SBU lines are switched outside the SoC (no GPIOs in
      the Windows ACPI tables)
   3. a kernel driver that turns the SAM events into Type-C orientation and
      DisplayPort mode on the PHY and hot-plug for the display driver, like
      `pmic_glink_altmode`: `surface_usbc_altmode` in kernel -16 (patch
-     0012), testing
+     0012), works on both ports and in both plug orientations
+  4. testing in -17: the mode list only offers modes the link can carry
+     (patch 0013), and HBR3 is allowed (patch 0014). Still to do: four
+     DisplayPort lanes (pin assignment C) for adapters that don't keep USB
+     3, which needs `mode-switch` on the PHYs
 - **Cameras** and **LTE**.
 
 ## Longer term
