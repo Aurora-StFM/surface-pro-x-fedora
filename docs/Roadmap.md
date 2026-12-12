@@ -65,6 +65,19 @@ working install is in [Handover](development/Handover.md).
   --no-zygote`, then a launcher and menu entry.
 - **Vesktop glitches** (only `--disable-gpu-compositing` helps, too slow), and
   report the turnip GMEM corruption to Mesa.
+- **External displays (DisplayPort over USB-C).** The Surface Pro X has no
+  pmic_glink; its embedded controller (SAM) reports USB-C and DisplayPort
+  events itself, in target category 0x1b (USC), and Windows translates them
+  with `SurfaceUsbCMuxAcpiFilterDriver.sys`. Partly decoded in
+  linux-surface/surface-pro-x issue #35, no code yet. Plan:
+  1. record the events with `tools/ssam-usbc-monitor.py` while plugging a
+     USB-C hub with HDMI, to confirm the layout on this device
+  2. device tree: enable `mdss_dp0`/`mdss_dp1` and connect them to the
+     USB-C QMP PHYs as on the Lenovo Flex 5G; find out what routes the SBU
+     (DisplayPort AUX) lines
+  3. a kernel driver that turns the SAM events into Type-C orientation and
+     DisplayPort mode on the PHY and hot-plug for the display driver, like
+     `pmic_glink_altmode`
 - **Cameras** and **LTE**.
 
 ## Longer term
