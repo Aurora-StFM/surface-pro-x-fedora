@@ -54,6 +54,18 @@ working install is in [Handover](development/Handover.md).
   - **speakers sometimes start popping rapidly** and only stopping the DSP
     ends it (not stopping PipeWire). Highest priority: there's no speaker
     protection. Capture with `tools/audio-pop-capture.sh` when it happens.
+  - **one speaker silent after the DSP starts** (seen 13 Dec 2026, right
+    speaker): both amplifiers are attached, but SoundWire reads and writes to
+    them fail while the first stream starts (`trf on Slave N failed:-5`,
+    `Failed to change PA gain`, `DPN_PortCtrl register write failed`), so an
+    amplifier misses part of its setup. Restarting the DSP fixed it. Lost
+    writes may also explain the popping; capture with
+    `tools/audio-pop-capture.sh` (it dumps the amplifiers' registers) before
+    restarting. The `slim-ngd: QMI wait timeout` after each DSP start is
+    harmless: the controller's start-up work is queued by both the SSR and
+    the PDR notification, the first run uses up the QMI "service up"
+    completion and enables the controller, and the second waits a second for
+    a completion that doesn't come again.
   - start the audio DSP automatically at boot (deliberately on hold for now)
   - microphones
   - the phantom headphone jack (the codec reports a plug; MBHC)
