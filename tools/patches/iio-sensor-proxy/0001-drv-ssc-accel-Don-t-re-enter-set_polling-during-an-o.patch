@@ -1,0 +1,72 @@
+From bad24db17299af373b11b8f19ae610326873cb97 Mon Sep 17 00:00:00 2001
+From: Surface Pro X Fedora kit <spx@localhost>
+Date: Sat, 12 Dec 2026 14:57:33 +0100
+Subject: [PATCH] drv-ssc-accel: Don't re-enter set_polling during an open or
+ close
+
+libssc's sync calls run the main loop while waiting for the sensor, so
+D-Bus requests are handled in the middle of an open. When a client's
+ClaimAccelerometer timed out and it released and claimed again,
+set_polling() ran nested: the release closed the sensor and the new
+claim opened the same sensor a second time while the first open was
+still pending, which crashed libssc (use-after-free in report_received).
+
+Record the wanted state when called during an open or close, and apply
+it in the outer call once that finishes.
+---
+ src/drv-ssc-accel.c | 25 ++++++++++++++++++++++++-
+ 1 file changed, 24 insertions(+), 1 deletion(-)
+
+diff --git a/src/drv-ssc-accel.c b/src/drv-ssc-accel.c
+index 4130657..1d7216d 100644
+--- a/src/drv-ssc-accel.c
++++ b/src/drv-ssc-accel.c
+@@ -25,6 +25,8 @@ typedef struct DrvData {
+ 	AccelVec3 *mount_matrix;
+ 	AccelLocation location;
+ 	AccelScale scale;
++	gboolean busy;
++	gboolean wanted;
+ } DrvData;
+ 
+ static gboolean
+@@ -99,7 +101,7 @@ ssc_accelerometer_open (GUdevDevice *device)
+ }
+ 
+ static void
+-ssc_accelerometer_set_polling (SensorDevice *sensor_device, gboolean state)
++apply_polling (SensorDevice *sensor_device, gboolean state)
+ {
+ 	DrvData *drv_data = (DrvData *) sensor_device->priv;
+ 	g_autoptr(GError) error = NULL;
+@@ -130,6 +132,27 @@ ssc_accelerometer_set_polling (SensorDevice *sensor_device, gboolean state)
+ 	}
+ }
+ 
++static void
++ssc_accelerometer_set_polling (SensorDevice *sensor_device, gboolean state)
++{
++	DrvData *drv_data = (DrvData *) sensor_device->priv;
++
++	/*
++	 * libssc's sync calls run the main loop while they wait for the sensor,
++	 * so D-Bus calls (a client releasing and claiming the sensor again) can
++	 * call this again in the middle of an open or close. Only record the
++	 * wanted state then; the outer call applies it once it's done.
++	 */
++	drv_data->wanted = state;
++	if (drv_data->busy)
++		return;
++
++	drv_data->busy = TRUE;
++	while ((drv_data->measurement_id != 0) != drv_data->wanted)
++		apply_polling (sensor_device, drv_data->wanted);
++	drv_data->busy = FALSE;
++}
++
+ static void
+ ssc_accelerometer_close (SensorDevice *sensor_device)
+ {
+-- 
+2.43.0
+

@@ -70,6 +70,13 @@ The prioritised list is in [Roadmap](../Roadmap.md). Most recent work:
   cleanly and `spx-sensors.service` (Restart=on-failure) stayed down, so
   iio-sensor-proxy had no accelerometer and KDE hid the auto-rotate option.
   Now Restart=always.
+- **iio-sensor-proxy at 100% CPU and SIGSEGV** after boot: libssc's sync
+  wait spun (`g_main_context_iteration(..., FALSE)`) while the DSP was slow,
+  KWin's ClaimAccelerometer timed out and it re-claimed, the nested D-Bus
+  call opened the same sensor again inside the first open, and libssc's
+  single `report_id` was overwritten, leaving a handler with a freed context
+  (crash at `libssc-sensor.c:371`). Fixed by the patches in `tools/patches/`
+  (applied by `setup-sensors.sh`, `--rebuild` to reinstall).
 
 ## Key findings to remember
 

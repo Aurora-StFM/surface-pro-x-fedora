@@ -1,0 +1,67 @@
+From 8dcb77cf41037ab4dc99fdb05b4ae292b06483e7 Mon Sep 17 00:00:00 2001
+From: Surface Pro X Fedora kit <spx@localhost>
+Date: Sat, 12 Dec 2026 14:57:07 +0100
+Subject: [PATCH] Don't spin while waiting, and refuse a second open while one
+ is pending
+
+ssc_common_wait_sync_context() iterated the main context without
+blocking, so a sync call used 100% CPU until the sensor service answered,
+which on the Surface Pro X can take minutes while the sensor DSP starts.
+
+The sync wrappers also run the default main context while waiting, so a
+caller handling D-Bus requests (iio-sensor-proxy) can re-enter and open
+the same sensor again. sensor_open() keeps the pending open's handler in
+priv->report_id, so the second open overwrote it; the first handler was
+never disconnected, kept firing after freeing its ReportReceivedContext,
+and crashed on the next report (seen as a SIGSEGV in report_received()).
+---
+ src/libssc-common.c |  7 ++++++-
+ src/libssc-sensor.c | 14 ++++++++++++++
+ 2 files changed, 20 insertions(+), 1 deletion(-)
+
+diff --git a/src/libssc-common.c b/src/libssc-common.c
+index 3648f47..910c8cf 100644
+--- a/src/libssc-common.c
++++ b/src/libssc-common.c
+@@ -53,7 +53,12 @@ ssc_common_wait_sync_context (SyncContext *ctx) {
+ 	g_mutex_lock (&ctx->mutex);
+ 	while (!ctx->finished) {
+ 		g_mutex_unlock (&ctx->mutex);
+-		g_main_context_iteration (g_main_context_default (), FALSE);
++		/*
++		 * Block until something happens. A non-blocking iteration
++		 * spins at 100% CPU for as long as the sensor service takes
++		 * to answer, which can be minutes while the DSP starts up.
++		 */
++		g_main_context_iteration (g_main_context_default (), TRUE);
+ 		g_mutex_lock (&ctx->mutex);
+ 	}
+ 	g_mutex_unlock (&ctx->mutex);
+diff --git a/src/libssc-sensor.c b/src/libssc-sensor.c
+index 5947dba..4b8fa48 100644
+--- a/src/libssc-sensor.c
++++ b/src/libssc-sensor.c
+@@ -196,6 +196,20 @@ sensor_open (SSCSensor *self, GCancellable *cancellable, GAsyncReadyCallback cal
+ 	priv = ssc_sensor_get_instance_private (self);
+ 	task = g_task_new (self, cancellable, callback, user_data);
+ 
++	/*
++	 * Only one open at a time: report_id holds the handler of the pending
++	 * open, and a second open would overwrite it. The first handler then
++	 * stays connected after freeing its context, and the next report is
++	 * a use-after-free. This happens when the sync API runs the main loop
++	 * and a caller (iio-sensor-proxy handling D-Bus calls) re-enters.
++	 */
++	if (priv->report_id) {
++		g_task_return_new_error (task, G_IO_ERROR, G_IO_ERROR_PENDING,
++					 "Cannot open sensor, an open is already in progress");
++		g_object_unref (task);
++		return;
++	}
++
+ 	if (!priv->available) {
+ 		g_set_error (&error, ssc_sensor_error_quark(), SSC_SENSOR_ERROR_UNAVAILABLE,
+ 			     "Cannot open sensor, unavailable");
+-- 
+2.43.0
+
