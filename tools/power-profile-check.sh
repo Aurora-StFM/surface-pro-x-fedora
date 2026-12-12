@@ -128,7 +128,8 @@ cat "$TMP/balanced"
 for prof in power-saver performance; do
     echo
     echo "== $prof: differences from balanced (cur= values change all the time)"
-    diff "$TMP/balanced" "$TMP/$prof" | grep '^[<>]' || echo "(no differences)"
+    d=$(diff "$TMP/balanced" "$TMP/$prof" | grep '^[<>]')
+    echo "${d:-(no differences)}"
 done
 } >> "$OUT"
 
