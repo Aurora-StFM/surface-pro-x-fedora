@@ -51,6 +51,9 @@ working install is in [Handover](development/Handover.md).
 - **Compass together with the accelerometer:** with both enabled, the
   accelerometer stops delivering data.
 - **Audio:**
+  - **speakers sometimes start popping rapidly** and only stopping the DSP
+    ends it (not stopping PipeWire). Highest priority: there's no speaker
+    protection. Capture with `tools/audio-pop-capture.sh` when it happens.
   - start the audio DSP automatically at boot (deliberately on hold for now)
   - microphones
   - the phantom headphone jack (the codec reports a plug; MBHC)
