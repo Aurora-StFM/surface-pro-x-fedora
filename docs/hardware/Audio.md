@@ -29,6 +29,8 @@ for d in /sys/bus/soundwire/devices/sdw:*:0217:2110:*; do echo on | sudo tee $d/
 
 The `power/control` lines keep the SLIMbus controller, the SoundWire link and the speaker amplifiers out of runtime suspend. Without them, the amplifiers drop off the bus between streams. With `surface-pro-x-support` 1.7 or later installed, udev does this automatically, so only the `echo start` line is needed.
 
+**Speakers popping rapidly.** Sometimes the speakers start popping rapidly out of nowhere, and only stopping the audio DSP (or shutting down) ends it; stopping PipeWire doesn't. The cause isn't known yet. When it happens, run `./tools/audio-pop-capture.sh`: it saves the state of every audio layer in a few seconds and then stops the DSP, so the popping doesn't run on. Start audio again with `./tools/start-audio.sh`, and attach the `~/audio-pop-*.tar.gz` it made to an issue.
+
 **Without speaker protection.** Windows protects the speakers with feedback-based speaker protection, and Linux doesn't have it here. Keep the volume moderate once the level problem is solved.
 
 Kernel parameters for testing:
