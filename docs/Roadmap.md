@@ -54,6 +54,18 @@ working install is in [Handover](development/Handover.md).
   - **speakers sometimes start popping rapidly** and only stopping the DSP
     ends it (not stopping PipeWire). Highest priority: there's no speaker
     protection. Capture with `tools/audio-pop-capture.sh` when it happens.
+  - **one speaker silent after the DSP starts** (seen 13 Dec 2026, right
+    speaker): both amplifiers are attached, but SoundWire reads and writes to
+    them fail while the first stream starts (`trf on Slave N failed:-5`,
+    `Failed to change PA gain`, `DPN_PortCtrl register write failed`), so an
+    amplifier misses part of its setup. Restarting the DSP fixed it. Lost
+    writes may also explain the popping; capture with
+    `tools/audio-pop-capture.sh` (it dumps the amplifiers' registers) before
+    restarting. The `slim-ngd: QMI wait timeout` after each DSP start is
+    harmless: the controller's start-up work is queued by both the SSR and
+    the PDR notification, the first run uses up the QMI "service up"
+    completion and enables the controller, and the second waits a second for
+    a completion that doesn't come again.
   - start the audio DSP automatically at boot (deliberately on hold for now)
   - microphones
   - the phantom headphone jack (the codec reports a plug; MBHC)
@@ -68,6 +80,14 @@ working install is in [Handover](development/Handover.md).
   --no-zygote`, then a launcher and menu entry.
 - **Vesktop glitches** (only `--disable-gpu-compositing` helps, too slow), and
   report the turnip GMEM corruption to Mesa.
+- **Long sleeps hang.** After hours asleep the Surface doesn't wake (black
+  screen, Type Cover unpowered, only holding the power button helps); short
+  sleeps work. It happened before kernel -16 too. The journal stops at
+  `PM: suspend entry`, so `tools/sleep-log.sh` logs each sleep and wake-up
+  (wakeup interrupt, wakeup sources, sleep counters, battery) to a file that
+  survives the forced restart. Also seen on the way into sleep: stopping
+  the ADSP floods SLIMbus errors and crashes it, and the SLPI crashes, which
+  aborts the first suspend attempt.
 - **External displays (DisplayPort over USB-C).** The Surface Pro X has no
   pmic_glink; its embedded controller (SAM) reports USB-C and DisplayPort
   events itself, in target category 0x1b (USC), and Windows translates them
@@ -78,12 +98,19 @@ working install is in [Handover](development/Handover.md).
      [USB-C and DisplayPort](development/USB-C-and-DisplayPort.md)
   2. device tree: enable `mdss_dp0`/`mdss_dp1` and connect them to the
      USB-C QMP PHYs as on the Lenovo Flex 5G. Done in kernel -16 (patch
-     0012), testing. The SBU lines are switched outside the SoC (no GPIOs in
+     0012), works. The SBU lines are switched outside the SoC (no GPIOs in
      the Windows ACPI tables)
   3. a kernel driver that turns the SAM events into Type-C orientation and
      DisplayPort mode on the PHY and hot-plug for the display driver, like
      `pmic_glink_altmode`: `surface_usbc_altmode` in kernel -16 (patch
-     0012), testing
+     0012), works on both ports and in both plug orientations
+  4. testing in -17: the mode list only offers modes the link can carry
+     (patch 0013), and HBR3 is allowed (patch 0014). Still to do: four
+     DisplayPort lanes (pin assignment C) for adapters that don't keep USB
+     3, which needs `mode-switch` on the PHYs
+  5. testing in -18 and support 1.16: audio on the display (patch 0015).
+     The DSP's legacy interface has one DisplayPort port, so only the
+     bottom port gets audio; the top port would need a second DSP port
 - **Cameras** and **LTE**.
 
 ## Longer term
@@ -114,17 +141,31 @@ working install is in [Handover](development/Handover.md).
     search path pointed there.
   - **Install:** the dual-boot installer copies the running system today; an
     atomic system would be installed with bootc instead.
-- **Surface Pro X helper app.** A small settings and status app, along the
-  lines of ROG Control Center for ASUS laptops, for this device's quirks:
-  - restart the pieces that need it (audio DSP, sensors, touch/iptsd) and
-    show their state
-  - switches for the kit's options (book posture as tablet mode, the light
-    sensor driver)
-  - Surface Pen: pairing over Bluetooth (the eraser/top button), and mapping
-    the pen's buttons
+- **Lambda Manager.** A settings and status app for the Surface Pro X, laid
+  out like Microsoft's Surface app on Windows, plus the kit's own controls
+  (in the spirit of ROG Control Center for ASUS laptops):
+  - **Device:** model, serial number, UEFI, SAM and Type Cover firmware
+    versions, kit package versions; export a diagnostics report
+    (`surface-pro-x-diag`)
+  - **Battery:** charge, health (full vs design capacity, cycle count),
+    charging state, and a charge limit if the EC exposes one (Windows'
+    "Battery limit"/Smart Charging; to be found)
+  - **Pen:** pairing over Bluetooth (the top button), button mapping,
+    pressure curve, pen battery
+  - **Display:** colour profiles (sRGB/vivid, like the Surface app), through
+    KWin
+  - **Audio:** speaker sound presets (PipeWire filter chain), audio DSP state
+    and restart
+  - **Performance:** power mode, driving whatever the power profile check
+    (`tools/power-profile-check.sh`) shows actually works: the EC's
+    performance mode, CPU and GPU frequency limits
+  - **Kit controls:** restart the pieces that need it (audio DSP, sensors,
+    touch/iptsd) and show their state; switches for the kit's options (book
+    posture as tablet mode, the light sensor driver)
   - Probably Qt/Kirigami to fit KDE, with a small polkit-authorised helper for
     the actions that need root. KDE's own drawing tablet settings may already
-    cover part of the pen button mapping.
+    cover part of the pen button mapping. Ships in the support package, and
+    in the atomic image later.
 
 ## Recently done
 

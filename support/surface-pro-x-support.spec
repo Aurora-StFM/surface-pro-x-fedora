@@ -1,5 +1,5 @@
 Name:           surface-pro-x-support
-Version:        1.15
+Version:        1.16
 Release:        1
 Summary:        Fedora integration for the Microsoft Surface Pro X
 License:        MIT
@@ -133,6 +133,12 @@ fi
 /usr/share/alsa/ucm2/conf.d/sdm845/sdm845.conf
 
 %changelog
+* Sat Dec 12 2026 Surface Pro X Fedora kit <spx@localhost> - 1.16-1
+- Audio profile: an HDMI/DisplayPort device for a display on the bottom
+  USB-C port (needs kernel-spx 6.18.3-17, which adds the DisplayPort audio
+  link and the "DP0 Jack"). It's only offered while a display that takes
+  audio is connected
+
 * Fri Dec 11 2026 Surface Pro X Fedora kit <spx@localhost> - 1.15-1
 - Blacklist the tcs3430 ambient light sensor driver: system sleep hangs
   while it is loaded (kernel-spx -12 and -13), cause not found yet. An

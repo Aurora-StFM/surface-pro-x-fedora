@@ -17,8 +17,8 @@ on it; the to-do list is the [Roadmap](../Roadmap.md).
 
 | Package | In the kit | Installed on the Surface (11 Dec 2026) |
 |---|---|---|
-| kernel-spx | 6.18.3-16 (patch 0012, external displays over USB-C, testing) | 6.18.3-15 |
-| surface-pro-x-support | 1.15 | 1.13 (1.14/1.15 built but not installed yet) |
+| kernel-spx | 6.18.3-18 (patches 0013-0015: DP mode filter, HBR3, DP audio) | 6.18.3-16 (external displays work) |
+| surface-pro-x-support | 1.16 (UCM device for DP audio) | 1.13 (1.14/1.15 built but not installed yet) |
 
 /boot was full on the Surface: generic 168 MB initramfs per kernel plus every
 device tree copied to /boot (79 MB per kernel). Old kernels removed and the

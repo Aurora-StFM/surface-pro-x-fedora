@@ -84,6 +84,24 @@ done
 
 %changelog
 * Sat Dec 12 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
+- Audio on a display on the bottom USB-C port (patch 0015): DisplayPort
+  playback link from the DSP to dp0, a MultiMedia4 stream for it, and a
+  "DP0 Jack" in the sdm845 machine driver. Needs surface-pro-x-support 1.16
+- surface_usbc_altmode handles USB-C events that arrive during sleep after
+  resume (freezable workqueue), not while the PHYs may be unclocked
+  (patch 0016)
+
+* Sat Dec 12 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
+- External displays work (tested on -16 with a USB-C hub and a 3440x1440
+  monitor at 60 Hz, both ports, both plug orientations)
+- DisplayPort mode filter: the wide bus no longer halves the bandwidth a
+  mode is assumed to need on the link, so modes the link can't carry (100
+  Hz through a hub) are no longer offered and can't give a black screen
+  (patch 0013)
+- Allow HBR3 (8.1 Gbit/s per lane) on both USB-C DisplayPort links; link
+  training falls back to HBR2 if the hub or cable can't do it (patch 0014)
+
+* Sat Dec 12 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
 - External displays over USB-C (patch 0012): new surface_usbc_altmode
   driver turns the EC's USB-C events (orientation, DisplayPort pin
   assignment, hot-plug) into PHY switch and mux settings and DRM hot-plug,

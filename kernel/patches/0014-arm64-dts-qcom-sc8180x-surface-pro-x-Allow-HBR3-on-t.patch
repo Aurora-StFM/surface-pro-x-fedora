@@ -1,0 +1,38 @@
+From d2f6348d0ce2057aefd15dfacf6d14dfdcc2c0a8 Mon Sep 17 00:00:00 2001
+From: Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>
+Date: Sat, 12 Dec 2026 18:19:51 +0100
+Subject: [PATCH 14/14] arm64: dts: qcom: sc8180x-surface-pro-x: Allow HBR3 on
+ the USB-C DisplayPort links
+
+Without link-frequencies the MSM DP driver caps the link at HBR2. The
+SC8180X QMP combo PHY has HBR3 settings and the Surface Pro X drives
+external 4K displays at 60 Hz on Windows, which over the two DP lanes a
+USB-C hub leaves needs HBR3. Link training falls back to lower rates if
+HBR3 fails.
+---
+ arch/arm64/boot/dts/qcom/sc8180x-surface-pro-x.dts | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/sc8180x-surface-pro-x.dts b/arch/arm64/boot/dts/qcom/sc8180x-surface-pro-x.dts
+index 47480d63e..637b43042 100644
+--- a/arch/arm64/boot/dts/qcom/sc8180x-surface-pro-x.dts
++++ b/arch/arm64/boot/dts/qcom/sc8180x-surface-pro-x.dts
+@@ -1162,6 +1162,7 @@ &mdss_dp0 {
+ 
+ &mdss_dp0_out {
+ 	data-lanes = <0 1>;
++	link-frequencies = /bits/ 64 <1620000000 2700000000 5400000000 8100000000>;
+ 	remote-endpoint = <&usb_prim_qmpphy_dp_in>;
+ };
+ 
+@@ -1171,6 +1172,7 @@ &mdss_dp1 {
+ 
+ &mdss_dp1_out {
+ 	data-lanes = <0 1>;
++	link-frequencies = /bits/ 64 <1620000000 2700000000 5400000000 8100000000>;
+ 	remote-endpoint = <&usb_sec_qmpphy_dp_in>;
+ };
+ 
+-- 
+2.43.0
+
