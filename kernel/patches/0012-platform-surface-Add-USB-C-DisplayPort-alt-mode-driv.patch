@@ -1,0 +1,613 @@
+From 1e67e838001370339dd4367af52a0e8e5ea0bf04 Mon Sep 17 00:00:00 2001
+From: Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>
+Date: Sat, 12 Dec 2026 17:29:35 +0100
+Subject: [PATCH] platform/surface: Add USB-C DisplayPort alt mode driver for
+ the Surface Pro X
+
+The Surface Pro X has no pmic_glink: its embedded controller (SAM)
+runs the USB-C ports and reports orientation, DisplayPort pin
+assignment and hot-plug in SSAM target category USC. Add a driver
+that passes those events to the QMP combo PHYs' Type-C switch and mux
+and to a DRM HPD bridge, as pmic_glink_altmode does on other
+Snapdragon devices, and acknowledges each event so the EC stops
+resending it.
+
+Describe the two USB-C connectors in the device tree (SAM port 0 is
+the bottom port on usb_prim, port 1 the top port on usb_sec), link
+them to the USB controllers and PHYs, and enable the two DisplayPort
+controllers with two lanes each, routed through the PHYs.
+---
+ .../boot/dts/qcom/sc8180x-surface-pro-x.dts   | 112 +++++
+ drivers/platform/surface/Kconfig              |  17 +
+ drivers/platform/surface/Makefile             |   1 +
+ .../platform/surface/surface_usbc_altmode.c   | 394 ++++++++++++++++++
+ 4 files changed, 524 insertions(+)
+ create mode 100644 drivers/platform/surface/surface_usbc_altmode.c
+
+diff --git a/arch/arm64/boot/dts/qcom/sc8180x-surface-pro-x.dts b/arch/arm64/boot/dts/qcom/sc8180x-surface-pro-x.dts
+index 063a7763f..47480d63e 100644
+--- a/arch/arm64/boot/dts/qcom/sc8180x-surface-pro-x.dts
++++ b/arch/arm64/boot/dts/qcom/sc8180x-surface-pro-x.dts
+@@ -85,6 +85,73 @@ lid-switch {
+ 	chosen {
+ 	};
+ 
++
++	/*
++	 * USB-C ports, run by the embedded controller (SAM). Port numbers are
++	 * SAM's: 0 is the bottom port (usb_prim), 1 the top port (usb_sec).
++	 */
++	usb-c {
++		compatible = "microsoft,surface-pro-x-usbc";
++
++		#address-cells = <1>;
++		#size-cells = <0>;
++
++		connector@0 {
++			compatible = "usb-c-connector";
++			reg = <0>;
++			power-role = "dual";
++			data-role = "host";
++
++			ports {
++				#address-cells = <1>;
++				#size-cells = <0>;
++
++				port@0 {
++					reg = <0>;
++
++					usbc_con0_hs: endpoint {
++						remote-endpoint = <&usb_prim_dwc3_hs>;
++					};
++				};
++
++				port@1 {
++					reg = <1>;
++
++					usbc_con0_ss: endpoint {
++						remote-endpoint = <&usb_prim_qmpphy_out>;
++					};
++				};
++			};
++		};
++
++		connector@1 {
++			compatible = "usb-c-connector";
++			reg = <1>;
++			power-role = "dual";
++			data-role = "host";
++
++			ports {
++				#address-cells = <1>;
++				#size-cells = <0>;
++
++				port@0 {
++					reg = <0>;
++
++					usbc_con1_hs: endpoint {
++						remote-endpoint = <&usb_sec_dwc3_hs>;
++					};
++				};
++
++				port@1 {
++					reg = <1>;
++
++					usbc_con1_ss: endpoint {
++						remote-endpoint = <&usb_sec_qmpphy_out>;
++					};
++				};
++			};
++		};
++	};
+ 	reserved-memory {
+ 		// Sources for memory regions:
+ 		// - Windows Device Manager/ACPI
+@@ -1029,6 +1096,7 @@ &usb_prim_hsphy {
+ 
+ &usb_prim_qmpphy {
+ 	status = "okay";
++	orientation-switch;
+ 	vdda-phy-supply = <&vreg_l3c_1p2>;
+ 	vdda-pll-supply = <&vreg_l9e_0p88>;
+ };
+@@ -1050,6 +1118,7 @@ &usb_sec_hsphy {
+ 
+ &usb_sec_qmpphy {
+ 	status = "okay";
++	orientation-switch;
+ 	vdda-phy-supply = <&vreg_l3c_1p2>;
+ 	vdda-pll-supply = <&vreg_l9e_0p88>;
+ };
+@@ -1062,6 +1131,49 @@ &usb_sec_dwc3 {
+ 	dr_mode = "host";
+ };
+ 
++&usb_prim_dwc3_hs {
++	remote-endpoint = <&usbc_con0_hs>;
++};
++
++&usb_prim_qmpphy_out {
++	remote-endpoint = <&usbc_con0_ss>;
++};
++
++&usb_prim_qmpphy_dp_in {
++	remote-endpoint = <&mdss_dp0_out>;
++};
++
++&usb_sec_dwc3_hs {
++	remote-endpoint = <&usbc_con1_hs>;
++};
++
++&usb_sec_qmpphy_out {
++	remote-endpoint = <&usbc_con1_ss>;
++};
++
++&usb_sec_qmpphy_dp_in {
++	remote-endpoint = <&mdss_dp1_out>;
++};
++
++/* DisplayPort over USB-C: dp0 on the bottom port, dp1 on the top port. */
++&mdss_dp0 {
++	status = "okay";
++};
++
++&mdss_dp0_out {
++	data-lanes = <0 1>;
++	remote-endpoint = <&usb_prim_qmpphy_dp_in>;
++};
++
++&mdss_dp1 {
++	status = "okay";
++};
++
++&mdss_dp1_out {
++	data-lanes = <0 1>;
++	remote-endpoint = <&usb_sec_qmpphy_dp_in>;
++};
++
+ &usb_mp_hsphy0 {
+ 	status = "okay";
+ 	vdda-pll-supply = <&vreg_l9e_0p88>;
+diff --git a/drivers/platform/surface/Kconfig b/drivers/platform/surface/Kconfig
+index f775c6ca1..61d6acd09 100644
+--- a/drivers/platform/surface/Kconfig
++++ b/drivers/platform/surface/Kconfig
+@@ -126,6 +126,23 @@ config SURFACE_AGGREGATOR_REGISTRY
+ 	  the respective client devices. Drivers for these devices still need to
+ 	  be selected via the other options.
+ 
++config SURFACE_USBC_ALTMODE
++	tristate "Surface Pro X USB-C orientation and DisplayPort alt mode"
++	depends on SURFACE_AGGREGATOR
++	depends on TYPEC
++	depends on DRM
++	depends on OF
++	select AUXILIARY_BUS
++	select DRM_AUX_HPD_BRIDGE
++	help
++	  The Surface Pro X has no pmic_glink: its embedded controller (SAM)
++	  runs the USB-C ports and reports their orientation and DisplayPort
++	  alternate mode state. This driver passes that state on to the USB-C
++	  PHYs and reports display hot-plug, so external displays work over
++	  USB-C.
++
++	  Select M or Y here, if you are using this kernel on a Surface Pro X.
++
+ config SURFACE_AGGREGATOR_TABLET_SWITCH
+ 	tristate "Surface Aggregator Generic Tablet-Mode Switch Driver"
+ 	depends on SURFACE_AGGREGATOR
+diff --git a/drivers/platform/surface/Makefile b/drivers/platform/surface/Makefile
+index 533443309..891075955 100644
+--- a/drivers/platform/surface/Makefile
++++ b/drivers/platform/surface/Makefile
+@@ -12,6 +12,7 @@ obj-$(CONFIG_SURFACE_AGGREGATOR_CDEV)	+= surface_aggregator_cdev.o
+ obj-$(CONFIG_SURFACE_AGGREGATOR_HUB)	+= surface_aggregator_hub.o
+ obj-$(CONFIG_SURFACE_AGGREGATOR_REGISTRY) += surface_aggregator_registry.o
+ obj-$(CONFIG_SURFACE_AGGREGATOR_TABLET_SWITCH) += surface_aggregator_tabletsw.o
++obj-$(CONFIG_SURFACE_USBC_ALTMODE)	+= surface_usbc_altmode.o
+ obj-$(CONFIG_SURFACE_DTX)		+= surface_dtx.o
+ obj-$(CONFIG_SURFACE_GPE)		+= surface_gpe.o
+ obj-$(CONFIG_SURFACE_HOTPLUG)		+= surface_hotplug.o
+diff --git a/drivers/platform/surface/surface_usbc_altmode.c b/drivers/platform/surface/surface_usbc_altmode.c
+new file mode 100644
+index 000000000..6c4445c9d
+--- /dev/null
++++ b/drivers/platform/surface/surface_usbc_altmode.c
+@@ -0,0 +1,394 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * USB-C orientation and DisplayPort alternate mode on the Surface Pro X.
++ *
++ * Other Snapdragon devices get USB-C and DisplayPort notifications from the
++ * ADSP through pmic_glink, handled by pmic_glink_altmode. The Surface Pro X
++ * has no pmic_glink: its embedded controller (SAM) runs the USB-C ports and
++ * reports their state in SSAM target category USC. This driver turns those
++ * events into the same Type-C switch and mux settings and DisplayPort
++ * hot-plug notifications that pmic_glink_altmode produces.
++ *
++ * Event (TC USC, TID SAM, CID 0x02, IID 0x00), 11 bytes:
++ *   0-3  sequence number (le32)
++ *   4    port (0 bottom, 1 top)
++ *   5    orientation (0 normal, 1 flipped, 2 nothing connected)
++ *   6    type (0 disconnected, 1 connected, 3 DisplayPort)
++ *   7    unknown (2 when disconnected)
++ *   8    DisplayPort pin assignment, 1-6 = A-F, plus 6 when flipped
++ *   9    hot-plug detect
++ *   10   unused
++ *
++ * Every event must be acknowledged (CID 0x03, IID 0x01, payload: sequence
++ * number, port, 0 as le32), otherwise the EC resends it every two seconds.
++ * Right after the events are enabled, the EC reports both ports' state.
++ */
++
++#include <linux/auxiliary_bus.h>
++#include <linux/device.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/platform_device.h>
++#include <linux/property.h>
++#include <linux/slab.h>
++#include <linux/unaligned.h>
++#include <linux/workqueue.h>
++
++#include <drm/bridge/aux-bridge.h>
++
++#include <linux/surface_aggregator/controller.h>
++#include <linux/usb/typec_altmode.h>
++#include <linux/usb/typec_dp.h>
++#include <linux/usb/typec_mux.h>
++
++#define SURFACE_USBC_MAX_PORTS		2
++
++#define SURFACE_USBC_CID_EVENT		0x02
++#define SURFACE_USBC_CID_ACK		0x03
++#define SURFACE_USBC_IID_ACK		0x01
++#define SURFACE_USBC_EVENT_LEN		11
++
++#define SURFACE_USBC_TYPE_DISCONNECTED	0
++#define SURFACE_USBC_TYPE_CONNECTED	1
++#define SURFACE_USBC_TYPE_DISPLAYPORT	3
++
++#define SURFACE_USBC_PIN_FLIPPED	6
++
++struct surface_usbc;
++
++struct surface_usbc_port {
++	struct surface_usbc *usbc;
++	unsigned int index;
++
++	struct typec_switch *typec_switch;
++	struct typec_mux *typec_mux;
++	struct typec_mux_state state;
++	struct typec_altmode dp_alt;
++
++	struct auxiliary_device *bridge;
++};
++
++struct surface_usbc {
++	struct device *dev;
++	struct ssam_controller *ctrl;
++	struct ssam_event_notifier notif;
++	struct workqueue_struct *wq;
++
++	bool have_seq;
++	u32 last_seq;
++
++	struct surface_usbc_port ports[SURFACE_USBC_MAX_PORTS];
++};
++
++struct surface_usbc_event {
++	struct work_struct work;
++	struct surface_usbc *usbc;
++	u8 data[SURFACE_USBC_EVENT_LEN];
++};
++
++static int surface_usbc_ack(struct surface_usbc *usbc, u32 seq, u8 port)
++{
++	__le32 payload[3] = { cpu_to_le32(seq), cpu_to_le32(port), 0 };
++	struct ssam_request rqst = {
++		.target_category = SSAM_SSH_TC_USC,
++		.target_id = SSAM_SSH_TID_SAM,
++		.command_id = SURFACE_USBC_CID_ACK,
++		.instance_id = SURFACE_USBC_IID_ACK,
++		.flags = 0,
++		.length = sizeof(payload),
++		.payload = (const u8 *)payload,
++	};
++
++	return ssam_request_do_sync(usbc->ctrl, &rqst, NULL);
++}
++
++static enum typec_orientation surface_usbc_orientation(u8 orientation)
++{
++	switch (orientation) {
++	case 0:
++		return TYPEC_ORIENTATION_NORMAL;
++	case 1:
++		return TYPEC_ORIENTATION_REVERSE;
++	default:
++		return TYPEC_ORIENTATION_NONE;
++	}
++}
++
++static void surface_usbc_enable_dp(struct surface_usbc_port *port, u8 mode, bool hpd)
++{
++	struct typec_displayport_data dp_data = {};
++	int ret;
++
++	dp_data.status = DP_STATUS_ENABLED;
++	if (hpd)
++		dp_data.status |= DP_STATUS_HPD_STATE;
++	dp_data.conf = DP_CONF_SET_PIN_ASSIGN(mode);
++
++	port->state.alt = &port->dp_alt;
++	port->state.data = &dp_data;
++	port->state.mode = TYPEC_MODAL_STATE(mode);
++
++	ret = typec_mux_set(port->typec_mux, &port->state);
++	if (ret)
++		dev_err(port->usbc->dev, "port %u: failed to switch mux to DP: %d\n",
++			port->index, ret);
++}
++
++static void surface_usbc_enable_usb(struct surface_usbc_port *port)
++{
++	int ret;
++
++	port->state.alt = NULL;
++	port->state.data = NULL;
++	port->state.mode = TYPEC_STATE_USB;
++
++	ret = typec_mux_set(port->typec_mux, &port->state);
++	if (ret)
++		dev_err(port->usbc->dev, "port %u: failed to switch mux to USB: %d\n",
++			port->index, ret);
++}
++
++static void surface_usbc_event_workfn(struct work_struct *work)
++{
++	struct surface_usbc_event *ev = container_of(work, struct surface_usbc_event, work);
++	struct surface_usbc *usbc = ev->usbc;
++	struct surface_usbc_port *port;
++	enum typec_orientation orientation;
++	u8 index, type, pin, mode;
++	bool hpd;
++	u32 seq;
++	int ret;
++
++	seq = get_unaligned_le32(&ev->data[0]);
++	index = ev->data[4];
++	type = ev->data[6];
++	pin = ev->data[8];
++	hpd = ev->data[9];
++	orientation = surface_usbc_orientation(ev->data[5]);
++
++	ret = surface_usbc_ack(usbc, seq, index);
++	if (ret)
++		dev_warn(usbc->dev, "failed to acknowledge event %u: %d\n", seq, ret);
++
++	/* The EC resends an event until it's acknowledged; handle it once. */
++	if (usbc->have_seq && seq == usbc->last_seq)
++		goto out;
++	usbc->have_seq = true;
++	usbc->last_seq = seq;
++
++	dev_info(usbc->dev, "event %u: port %u orientation %u type %u pin %u hpd %u\n",
++		 seq, index, ev->data[5], type, pin, hpd);
++
++	if (index >= SURFACE_USBC_MAX_PORTS || !usbc->ports[index].usbc) {
++		dev_dbg(usbc->dev, "event for undefined port %u\n", index);
++		goto out;
++	}
++	port = &usbc->ports[index];
++
++	typec_switch_set(port->typec_switch, orientation);
++
++	if (type == SURFACE_USBC_TYPE_DISPLAYPORT && pin) {
++		if (pin > SURFACE_USBC_PIN_FLIPPED)
++			pin -= SURFACE_USBC_PIN_FLIPPED;
++		mode = pin - 1;		/* 0 = pin assignment A */
++
++		surface_usbc_enable_dp(port, mode, hpd);
++		drm_aux_hpd_bridge_notify(&port->bridge->dev,
++					  hpd ? connector_status_connected :
++						connector_status_disconnected);
++	} else {
++		surface_usbc_enable_usb(port);
++		drm_aux_hpd_bridge_notify(&port->bridge->dev,
++					  connector_status_disconnected);
++	}
++
++out:
++	kfree(ev);
++}
++
++static u32 surface_usbc_notify(struct ssam_event_notifier *nf, const struct ssam_event *event)
++{
++	struct surface_usbc *usbc = container_of(nf, struct surface_usbc, notif);
++	struct surface_usbc_event *ev;
++
++	if (event->command_id != SURFACE_USBC_CID_EVENT)
++		return 0;
++
++	if (event->length != SURFACE_USBC_EVENT_LEN) {
++		dev_warn(usbc->dev, "unexpected event length: %u\n", event->length);
++		return SSAM_NOTIF_HANDLED;
++	}
++
++	/*
++	 * Acknowledging needs a request to the EC, and the Type-C and DRM calls
++	 * may sleep for a while: handle the event in our own ordered workqueue.
++	 */
++	ev = kzalloc(sizeof(*ev), GFP_KERNEL);
++	if (!ev)
++		return ssam_notifier_from_errno(-ENOMEM) | SSAM_NOTIF_HANDLED;
++
++	INIT_WORK(&ev->work, surface_usbc_event_workfn);
++	ev->usbc = usbc;
++	memcpy(ev->data, event->data, SURFACE_USBC_EVENT_LEN);
++	queue_work(usbc->wq, &ev->work);
++
++	return SSAM_NOTIF_HANDLED;
++}
++
++static void surface_usbc_put_mux(void *data)
++{
++	typec_mux_put(data);
++}
++
++static void surface_usbc_put_switch(void *data)
++{
++	typec_switch_put(data);
++}
++
++static void surface_usbc_destroy_wq(void *data)
++{
++	destroy_workqueue(data);
++}
++
++static int surface_usbc_probe(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++	struct surface_usbc_port *port;
++	struct fwnode_handle *fwnode;
++	struct surface_usbc *usbc;
++	unsigned int i;
++	u32 index;
++	int ret;
++
++	usbc = devm_kzalloc(dev, sizeof(*usbc), GFP_KERNEL);
++	if (!usbc)
++		return -ENOMEM;
++
++	usbc->dev = dev;
++	platform_set_drvdata(pdev, usbc);
++
++	usbc->ctrl = ssam_client_bind(dev);
++	if (IS_ERR(usbc->ctrl))
++		return dev_err_probe(dev, PTR_ERR(usbc->ctrl), "failed to bind to SAM\n");
++
++	device_for_each_child_node(dev, fwnode) {
++		ret = fwnode_property_read_u32(fwnode, "reg", &index);
++		if (ret) {
++			fwnode_handle_put(fwnode);
++			return dev_err_probe(dev, ret, "missing reg of %pfwP\n", fwnode);
++		}
++
++		if (index >= SURFACE_USBC_MAX_PORTS) {
++			dev_warn(dev, "invalid connector number %u, ignoring\n", index);
++			continue;
++		}
++
++		port = &usbc->ports[index];
++		if (port->usbc) {
++			fwnode_handle_put(fwnode);
++			return dev_err_probe(dev, -EINVAL, "connector %u defined twice\n", index);
++		}
++
++		port->usbc = usbc;
++		port->index = index;
++
++		port->bridge = devm_drm_dp_hpd_bridge_alloc(dev, to_of_node(fwnode));
++		if (IS_ERR(port->bridge)) {
++			fwnode_handle_put(fwnode);
++			return PTR_ERR(port->bridge);
++		}
++
++		port->dp_alt.svid = USB_TYPEC_DP_SID;
++		port->dp_alt.mode = USB_TYPEC_DP_MODE;
++		port->dp_alt.active = 1;
++
++		port->typec_mux = fwnode_typec_mux_get(fwnode);
++		if (IS_ERR(port->typec_mux)) {
++			fwnode_handle_put(fwnode);
++			return dev_err_probe(dev, PTR_ERR(port->typec_mux),
++					     "failed to get mode-switch for port %u\n", index);
++		}
++
++		ret = devm_add_action_or_reset(dev, surface_usbc_put_mux, port->typec_mux);
++		if (ret) {
++			fwnode_handle_put(fwnode);
++			return ret;
++		}
++
++		port->typec_switch = fwnode_typec_switch_get(fwnode);
++		if (IS_ERR(port->typec_switch)) {
++			fwnode_handle_put(fwnode);
++			return dev_err_probe(dev, PTR_ERR(port->typec_switch),
++					     "failed to get orientation-switch for port %u\n",
++					     index);
++		}
++
++		ret = devm_add_action_or_reset(dev, surface_usbc_put_switch,
++					       port->typec_switch);
++		if (ret) {
++			fwnode_handle_put(fwnode);
++			return ret;
++		}
++	}
++
++	for (i = 0; i < SURFACE_USBC_MAX_PORTS; i++) {
++		port = &usbc->ports[i];
++		if (!port->bridge)
++			continue;
++
++		ret = devm_drm_dp_hpd_bridge_add(dev, port->bridge);
++		if (ret)
++			return ret;
++	}
++
++	usbc->wq = alloc_ordered_workqueue("surface_usbc", 0);
++	if (!usbc->wq)
++		return -ENOMEM;
++
++	ret = devm_add_action_or_reset(dev, surface_usbc_destroy_wq, usbc->wq);
++	if (ret)
++		return ret;
++
++	usbc->notif.base.priority = 1;
++	usbc->notif.base.fn = surface_usbc_notify;
++	usbc->notif.event.reg = SSAM_EVENT_REGISTRY_SAM;
++	usbc->notif.event.id.target_category = SSAM_SSH_TC_USC;
++	usbc->notif.event.id.instance = 0;
++	usbc->notif.event.mask = SSAM_EVENT_MASK_NONE;
++	usbc->notif.event.flags = SSAM_EVENT_SEQUENCED;
++
++	/* The EC reports both ports' current state as soon as this is done. */
++	ret = ssam_notifier_register(usbc->ctrl, &usbc->notif);
++	if (ret)
++		return dev_err_probe(dev, ret, "failed to enable USB-C events\n");
++
++	return 0;
++}
++
++static void surface_usbc_remove(struct platform_device *pdev)
++{
++	struct surface_usbc *usbc = platform_get_drvdata(pdev);
++
++	ssam_notifier_unregister(usbc->ctrl, &usbc->notif);
++	flush_workqueue(usbc->wq);
++}
++
++static const struct of_device_id surface_usbc_of_match[] = {
++	{ .compatible = "microsoft,surface-pro-x-usbc" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, surface_usbc_of_match);
++
++static struct platform_driver surface_usbc_driver = {
++	.probe = surface_usbc_probe,
++	.remove = surface_usbc_remove,
++	.driver = {
++		.name = "surface_usbc_altmode",
++		.of_match_table = surface_usbc_of_match,
++		.probe_type = PROBE_PREFER_ASYNCHRONOUS,
++	},
++};
++module_platform_driver(surface_usbc_driver);
++
++MODULE_DESCRIPTION("USB-C orientation and DisplayPort alt mode for the Surface Pro X");
++MODULE_LICENSE("GPL");
+-- 
+2.43.0
+

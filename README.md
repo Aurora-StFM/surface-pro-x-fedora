@@ -50,6 +50,7 @@ Tested on an SQ1, last updated December 2026.
 | Compass | Works on its own, but not together with the accelerometer yet |
 | Lid switch (closing the Type Cover) | Testing: kernel-spx 6.18.3-8 or later (device tree patch 0006) |
 | Ambient light | The sensor reads correctly (TCS3430 driver, patch 0010), but sleep hangs while the driver is loaded, so `surface-pro-x-support` 1.15 blacklists it. To use it anyway and give up sleep: `sudo touch /etc/modprobe.d/surface-pro-x-tcs3430.conf`. See the [Roadmap](docs/Roadmap.md) |
+| External displays (USB-C to HDMI/DisplayPort) | Testing: kernel-spx 6.18.3-16 (patch 0012). See [USB-C and DisplayPort](docs/development/USB-C-and-DisplayPort.md) |
 | Proximity | Not working yet |
 | Cameras, LTE | Not working yet. See [Hardware findings](docs/development/Hardware-findings.md) |
 | GTK 4 apps (GNOME apps, Flatpaks) | Can draw with corrupted, displaced tiles (GTK's Vulkan renderer, turnip on the Adreno 680). Per app: `GSK_RENDERER=ngl <app>` or `TU_DEBUG=sysmem`. See [Hardware findings](docs/development/Hardware-findings.md). |

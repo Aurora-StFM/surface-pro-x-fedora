@@ -17,7 +17,7 @@ on it; the to-do list is the [Roadmap](../Roadmap.md).
 
 | Package | In the kit | Installed on the Surface (11 Dec 2026) |
 |---|---|---|
-| kernel-spx | 6.18.3-15 (patch 0011, "book" keeps the previous mode) | 6.18.3-13 (running) and -12 |
+| kernel-spx | 6.18.3-16 (patch 0012, external displays over USB-C, testing) | 6.18.3-15 |
 | surface-pro-x-support | 1.15 | 1.13 (1.14/1.15 built but not installed yet) |
 
 /boot was full on the Surface: generic 168 MB initramfs per kernel plus every
