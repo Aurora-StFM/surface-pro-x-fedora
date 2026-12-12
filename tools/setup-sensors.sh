@@ -104,21 +104,21 @@ mkdir -p "$SRC_DIR"
 
 msg "Building hexagonrpc"
 fetch "$HEXAGONRPC_REPO" "$SRC_DIR/hexagonrpc"
-(cd "$SRC_DIR/hexagonrpc" && rm -rf build && meson setup -q build && ninja -C build && sudo ninja -C build install)
+(cd "$SRC_DIR/hexagonrpc" && rm -rf build && meson setup build && ninja -C build && sudo ninja -C build install)
 echo /usr/local/lib64 | sudo tee /etc/ld.so.conf.d/usr-local.conf >/dev/null
 sudo ldconfig
 
 msg "Building libssc"
 fetch "$LIBSSC_REPO" "$SRC_DIR/libssc"
 apply_patches libssc "$SRC_DIR/libssc"
-(cd "$SRC_DIR/libssc" && rm -rf build && meson setup -q build && ninja -C build && sudo ninja -C build install)
+(cd "$SRC_DIR/libssc" && rm -rf build && meson setup build && ninja -C build && sudo ninja -C build install)
 sudo ldconfig
 
 msg "Building iio-sensor-proxy with libssc support"
 fetch "$ISP_REPO" "$SRC_DIR/iio-sensor-proxy"
 apply_patches iio-sensor-proxy "$SRC_DIR/iio-sensor-proxy"
 (cd "$SRC_DIR/iio-sensor-proxy" && rm -rf build &&
-    PKG_CONFIG_PATH=/usr/local/lib64/pkgconfig meson setup -q build -Dssc-support=enabled &&
+    PKG_CONFIG_PATH=/usr/local/lib64/pkgconfig meson setup build -Dssc-support=enabled &&
     ninja -C build)
 sudo install -Dm0755 "$SRC_DIR/iio-sensor-proxy/build/src/iio-sensor-proxy" /usr/local/libexec/iio-sensor-proxy
 
