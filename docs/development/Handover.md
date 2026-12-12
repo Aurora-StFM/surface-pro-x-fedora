@@ -17,7 +17,7 @@ on it; the to-do list is the [Roadmap](../Roadmap.md).
 
 | Package | In the kit | Installed on the Surface (11 Dec 2026) |
 |---|---|---|
-| kernel-spx | 6.18.3-14 (patch 0011, "book" state) | 6.18.3-13 (running) and -12 |
+| kernel-spx | 6.18.3-15 (patch 0011, "book" keeps the previous mode) | 6.18.3-13 (running) and -12 |
 | surface-pro-x-support | 1.15 | 1.13 (1.14/1.15 built but not installed yet) |
 
 /boot was full on the Surface: generic 168 MB initramfs per kernel plus every
@@ -31,7 +31,7 @@ extra device trees deleted by hand; support 1.15 trims them automatically.
 0007 pinctrl wakeirq dual-edge errata · 0008 WCD934x smart boost clock bit ·
 0009 slim-ngd teardown deadlock on ADSP stop · 0010 TCS3430 light sensor
 driver + DT compatible `ams,tcs3430` (-13: `sleep_skip` test switch,
-lux_coef default 27400) · 0011 tabletsw: KIP "book" state not tablet mode.
+lux_coef default 27400) · 0011 tabletsw: KIP "book" state keeps the previous mode.
 
 ## Status
 
@@ -63,7 +63,9 @@ The prioritised list is in [Roadmap](../Roadmap.md). Most recent work:
   mode for the KIP "book" state, which the Surface sends whenever it's turned
   upright with the cover in laptop position (read with `cat
   /sys/bus/surface_aggregator/devices/*/state`: `laptop`, `book`,
-  `folded-back`). Patch 0011 (kernel -14) makes book count as laptop.
+  `folded-back`). It's also reported when the Surface is turned upright
+  as a tablet (`folded-back` → `book`). Patch 0011 (kernel -15) makes book
+  keep the previous mode; -14's "book is laptop" snapped tablets back.
 - **Sensors after sleep:** the SLPI crashes on resume, `hexagonrpcd` exits
   cleanly and `spx-sensors.service` (Restart=on-failure) stayed down, so
   iio-sensor-proxy had no accelerometer and KDE hid the auto-rotate option.

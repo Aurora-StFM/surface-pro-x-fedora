@@ -1,0 +1,46 @@
+From dade2fbee39e49e5e883b1ccabadf50db6e9fd49 Mon Sep 17 00:00:00 2001
+From: Surface Pro X Fedora kit <spx@localhost>
+Date: Sat, 12 Dec 2026 14:06:45 +0100
+Subject: [PATCH] platform/surface: tabletsw: Keep the previous mode in the
+ "book" state
+
+The Surface Pro X's Type Cover reports the "book" state whenever the
+device is turned upright and the cover isn't flat against the back:
+both when used as a laptop (laptop -> book) and when used as a tablet
+(folded-back -> book). Counting book as tablet mode rotated the screen
+of a Surface used as a laptop; counting it as laptop mode rotated the
+screen back to landscape as soon as a tablet was turned upright.
+
+Keep the mode the switch already reports instead. Before the first
+report the switch reads as laptop mode.
+---
+ .../platform/surface/surface_aggregator_tabletsw.c    | 11 ++++++++++-
+ 1 file changed, 10 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/platform/surface/surface_aggregator_tabletsw.c b/drivers/platform/surface/surface_aggregator_tabletsw.c
+index ffa36ed..04e4881 100644
+--- a/drivers/platform/surface/surface_aggregator_tabletsw.c
++++ b/drivers/platform/surface/surface_aggregator_tabletsw.c
+@@ -248,9 +248,18 @@ static bool ssam_kip_cover_state_is_tablet_mode(struct ssam_tablet_sw *sw,
+ 	case SSAM_KIP_COVER_STATE_DISCONNECTED:
+ 	case SSAM_KIP_COVER_STATE_FOLDED_CANVAS:
+ 	case SSAM_KIP_COVER_STATE_FOLDED_BACK:
+-	case SSAM_KIP_COVER_STATE_BOOK:
+ 		return true;
+ 
++	/*
++	 * The Surface Pro X reports "book" whenever it is turned upright and
++	 * the cover isn't flat against the back: both when it's used as a
++	 * laptop (from "laptop") and as a tablet (from "folded-back"). Keep the
++	 * mode the device was in, so neither use flips the screen orientation.
++	 * Before the first report, the switch reads as laptop mode.
++	 */
++	case SSAM_KIP_COVER_STATE_BOOK:
++		return test_bit(SW_TABLET_MODE, sw->mode_switch->sw);
++
+ 	case SSAM_KIP_COVER_STATE_CLOSED:
+ 	case SSAM_KIP_COVER_STATE_LAPTOP:
+ 		return false;
+-- 
+2.43.0
+
