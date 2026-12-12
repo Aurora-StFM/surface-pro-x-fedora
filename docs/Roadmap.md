@@ -72,16 +72,18 @@ working install is in [Handover](development/Handover.md).
   pmic_glink; its embedded controller (SAM) reports USB-C and DisplayPort
   events itself, in target category 0x1b (USC), and Windows translates them
   with `SurfaceUsbCMuxAcpiFilterDriver.sys`. Partly decoded in
-  linux-surface/surface-pro-x issue #35, no code yet. Plan:
+  linux-surface/surface-pro-x issue #35. Plan:
   1. ~~record the events with `tools/ssam-usbc-monitor.py`~~ done: layout,
      acknowledgement and sequences in
      [USB-C and DisplayPort](development/USB-C-and-DisplayPort.md)
   2. device tree: enable `mdss_dp0`/`mdss_dp1` and connect them to the
-     USB-C QMP PHYs as on the Lenovo Flex 5G; find out what routes the SBU
-     (DisplayPort AUX) lines
+     USB-C QMP PHYs as on the Lenovo Flex 5G. Done in kernel -16 (patch
+     0012), testing. The SBU lines are switched outside the SoC (no GPIOs in
+     the Windows ACPI tables)
   3. a kernel driver that turns the SAM events into Type-C orientation and
      DisplayPort mode on the PHY and hot-plug for the display driver, like
-     `pmic_glink_altmode`
+     `pmic_glink_altmode`: `surface_usbc_altmode` in kernel -16 (patch
+     0012), testing
 - **Cameras** and **LTE**.
 
 ## Longer term

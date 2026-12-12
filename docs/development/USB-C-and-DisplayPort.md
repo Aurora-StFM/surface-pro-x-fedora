@@ -86,6 +86,33 @@ On the device tree side this needs the DisplayPort controllers (`mdss_dp0`,
 `mdss_dp1`) enabled and connected to the USB-C QMP PHYs, as on the Lenovo
 Flex 5G.
 
+## The driver (kernel -16)
+
+Patch 0012 adds `drivers/platform/surface/surface_usbc_altmode.c`
+(`CONFIG_SURFACE_USBC_ALTMODE`, module `surface_usbc_altmode`) and the device
+tree to go with it:
+
+- A `usb-c` node (`microsoft,surface-pro-x-usbc`) with two `usb-c-connector`
+  children. `reg` is the SAM port number: `0` is the bottom port, wired to
+  `usb_prim` (`a600000.usb`), `1` the top port, on `usb_sec` (`a800000.usb`),
+  checked by plugging a USB stick into each port. Each connector's `port@0`
+  links to the controller's high-speed endpoint and `port@1` to its QMP PHY.
+- The QMP PHYs get `orientation-switch`. As on the Flex 5G they don't get
+  `mode-switch`, so the PHY stays in its default USB + DP mode (pin
+  assignment D: two lanes USB 3, two lanes DisplayPort). The driver still
+  passes the pin assignment to any mode switch the connector is linked to.
+- `mdss_dp0` (bottom port) and `mdss_dp1` (top port) are enabled with
+  `data-lanes = <0 1>` and linked to their PHY's DisplayPort input.
+
+The driver registers for the USC events, which makes the EC report both
+ports right away. In an ordered workqueue it acknowledges each event, skips
+resends, sets the PHY orientation, and for type `3` sets DisplayPort mode
+and reports byte 9 as hot-plug to the `drm_aux_hpd_bridge` on that
+connector, which the MSM DisplayPort driver sees as its next bridge. Every
+event is logged as `surface_usbc_altmode ... event N: port P orientation O
+type T pin X hpd H`, so `dmesg` shows what the EC sent while this is being
+tested.
+
 ## What the Windows ACPI tables show
 
 From the DSDT of the 16 October 2026 Windows export, decompiled with `iasl`:

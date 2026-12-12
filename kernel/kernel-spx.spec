@@ -84,6 +84,14 @@ done
 
 %changelog
 * Sat Dec 12 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
+- External displays over USB-C (patch 0012): new surface_usbc_altmode
+  driver turns the EC's USB-C events (orientation, DisplayPort pin
+  assignment, hot-plug) into PHY switch and mux settings and DRM hot-plug,
+  as pmic_glink_altmode does on other Snapdragon devices. The device tree
+  describes both USB-C connectors and enables the two DisplayPort
+  controllers (dp0 bottom port, dp1 top port, two lanes each)
+
+* Sat Dec 12 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
 - Tablet mode: the "book" state keeps the previous mode instead of always
   meaning laptop mode. The Surface also reports "book" when it's turned
   upright as a tablet (from "folded-back"), so -14 rotated the screen back
