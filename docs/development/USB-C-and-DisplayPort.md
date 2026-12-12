@@ -38,6 +38,11 @@ Target category `0x1b`, target ID `0x01`, command ID `0x02`, instance `0x00`,
 | 9 | hot-plug detect | `1` a display is connected, `0` none |
 | 10 | unused | always `0` |
 
+Byte 8 is the DisplayPort pin assignment in Qualcomm's numbering (1–6 = A–F),
+with 6 added for a flipped cable: the Windows DSDT's `\_SB.PMGK.UPAN` method
+decodes it the same way (`VDPP`, `+= 0x06` when `VCCS == One`). The USB-C
+HDMI hub uses **4 = pin assignment D** (2 DisplayPort lanes plus USB 3).
+
 ## Acknowledgement
 
 Each event must be acknowledged; otherwise the EC sends it again every 2
@@ -79,6 +84,22 @@ Like `pmic_glink_altmode` does for pmic_glink devices:
 
 On the device tree side this needs the DisplayPort controllers (`mdss_dp0`,
 `mdss_dp1`) enabled and connected to the USB-C QMP PHYs, as on the Lenovo
-Flex 5G. Still open: what routes the SBU lines (DisplayPort AUX) on the
-Surface Pro X. The Flex 5G uses a GPIO-controlled SBU mux; the Surface's
-ACPI tables should show whether it has one and which GPIOs it uses.
+Flex 5G.
+
+## What the Windows ACPI tables show
+
+From the DSDT of the 16 October 2026 Windows export, decompiled with `iasl`:
+
+- `\_SB.PMGK` (`QCOM049A`) is Qualcomm's standard pmic_glink device; on the
+  Surface it gets no messages from the DSP. Its `UPAN` method turns a USB-C
+  notification (port, CC orientation, mux, DP pin assignment, HPD, IRQ_HPD)
+  into the per-port values `\_SB.UCS0` (`QCOM04A9`) writes to a 6-byte
+  shared-memory area at `0x9FF90040` for Qualcomm's USB/PHY driver.
+  `UCS0` depends on `\_SB.SSH`, the Surface's SAM.
+- The display power configuration lists clocks for both DisplayPort
+  controllers (`mdss_dp` and `mdss_dp1`, link, pixel and aux clocks).
+- **No device uses a GPIO for the USB-C ports.** None of the Flex 5G's SBU
+  mux pins (TLMM 100, 152, 187, 188) appear, and no other GPIO is tied to
+  USB. Unlike the Flex 5G (Pericom PI3USB102 SBU muxes on GPIOs), the
+  Surface Pro X switches the SBU lines outside the SoC, most likely in the
+  USB-C PD controller run by the SAM, so Linux has no SBU mux to drive.
