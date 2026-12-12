@@ -141,6 +141,16 @@ working install is in [Handover](development/Handover.md).
     search path pointed there.
   - **Install:** the dual-boot installer copies the running system today; an
     atomic system would be installed with bootc instead.
+- **Power profiles that do something.** Measured on the Surface (13 Dec
+  2026): with tuned-ppd, KDE's power saver only changes the disk writeback
+  interval, balanced is the baseline, and performance pins every core at
+  its top clock (counterproductive without a fan); the GPU is never
+  touched. Plan: kernel -18 exposes the EC's performance mode as a platform
+  profile (patches 0017/0018); `tools/power-measure.sh` measures energy per
+  task at different fast-cluster caps; then the support package extends
+  tuned's `powersave`, `balanced(-battery)` and `throughput-performance`
+  profiles (same-named profiles in `/etc/tuned/profiles` that include the
+  stock ones) with CPU/GPU caps, schedutil, and the EC mode.
 - **Lambda Manager.** A settings and status app for the Surface Pro X, laid
   out like Microsoft's Surface app on Windows, plus the kit's own controls
   (in the spirit of ROG Control Center for ASUS laptops):
