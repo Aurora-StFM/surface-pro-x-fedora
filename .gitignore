@@ -12,3 +12,6 @@ signing/
 # Windows info exports and diagnostics (may contain device details)
 SurfaceProX-windows-info-*.zip
 surface-pro-x-diag-*.tar.gz
+
+# Python bytecode
+__pycache__/
