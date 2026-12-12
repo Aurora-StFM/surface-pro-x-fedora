@@ -37,6 +37,7 @@ To rebuild and reinstall the sensor stack later, for example after the kit's pat
 
 - **libssc:** waiting for the sensor used 100% CPU, sometimes for minutes after boot while the sensor DSP starts; and a second open of the same sensor while one was still pending crashed iio-sensor-proxy (use-after-free).
 - **iio-sensor-proxy:** while libssc waited, a client releasing and claiming the accelerometer again (KWin does this when its request times out) opened the sensor a second time in the middle of the first open, which triggered that crash. The driver now applies such requests after the open finishes.
+- **iio-sensor-proxy:** KDE's auto-rotate setting was missing after every boot until you logged out and back in. iio-sensor-proxy goes on D-Bus before it has found the sensors, KWin asks then and gets "no accelerometer", and iio-sensor-proxy only told programs that had already claimed a sensor when it found one. It now announces the sensors to everyone.
 - iio-sensor-proxy also restarts after a crash now (`Restart=on-failure` in its drop-in).
 
 Known limits:

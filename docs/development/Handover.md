@@ -77,6 +77,13 @@ The prioritised list is in [Roadmap](../Roadmap.md). Most recent work:
   single `report_id` was overwritten, leaving a handler with a freed context
   (crash at `libssc-sensor.c:371`). Fixed by the patches in `tools/patches/`
   (applied by `setup-sensors.sh`, `--rebuild` to reinstall).
+- **Auto-rotate setting missing after boot** (fixed by re-login): KDE shows
+  it only if KWin's orientation sensor is "available". iio-sensor-proxy owns
+  its bus name before finding sensors (libssc's sync calls run the main
+  loop meanwhile), KWin reads `HasAccelerometer` = false then, and
+  iio-sensor-proxy only sends PropertiesChanged to clients that claimed a
+  sensor. `tools/patches/iio-sensor-proxy/0002` broadcasts the Has*
+  properties.
 
 ## Key findings to remember
 

@@ -114,7 +114,9 @@ working install is in [Handover](development/Handover.md).
   wait, one open at a time) and iio-sensor-proxy's SSC accelerometer driver
   (no nested open/close), applied by `tools/setup-sensors.sh` from
   `tools/patches/`; `--rebuild` reinstalls without the Windows files.
-  iio-sensor-proxy also restarts after a crash. Worth reporting upstream.
+  iio-sensor-proxy also restarts after a crash, and announces the sensors it
+  finds to everyone, so KDE's auto-rotate setting no longer needs a re-login
+  after boot. Worth reporting upstream.
 
 - Kernel-spx 6.18.3-15: the Type Cover's "book" state keeps the previous
   mode. The Surface reports "book" whenever it's turned upright, from laptop
