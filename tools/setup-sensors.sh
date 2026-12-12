@@ -18,7 +18,13 @@
 #
 # Everything built from source goes to /usr/local and does not touch Fedora's
 # packages. Undo with: ./setup-sensors.sh --remove
+#
+# To rebuild and reinstall the sensor stack and its services later (for
+# example after the kit's patches in tools/patches/ changed), without the
+# Windows files: ./setup-sensors.sh --rebuild
 set -euo pipefail
+
+PATCH_DIR="$(cd "$(dirname "$0")" && pwd)/patches"
 
 FW_DIR=/usr/lib/firmware/qcom/msft/surface/pro-x-sq2
 ROOT=/usr/share/qcom/sc8180x/Microsoft/SurfaceProX
@@ -45,9 +51,14 @@ if [ "${1:-}" = "--remove" ]; then
     exit 0
 fi
 
-[ $# -eq 1 ] || die "usage: $0 <spx-windows-drivers folder> | --remove"
-WIN="${1%/}"
+[ $# -eq 1 ] || die "usage: $0 <spx-windows-drivers folder> | --rebuild | --remove"
 [ "$(id -u)" -ne 0 ] || die "run as your normal user, not with sudo"
+
+if [ "$1" = "--rebuild" ]; then
+    [ -f "$FW_DIR/qcslpi8180.mbn" ] && [ -d "$ROOT/sensors/config" ] ||
+        die "the Windows files aren't installed yet; run this once with the spx-windows-drivers folder"
+else
+WIN="${1%/}"
 
 SLPI_PKG="$(ls -d "$WIN"/surfaceprox_subextscss.inf_arm64_* 2>/dev/null | head -n 1)"
 CFG_PKG="$(ls -d "$WIN"/surfaceprox_sensorsconfig.inf_arm64_* 2>/dev/null | head -n 1)"
@@ -59,11 +70,6 @@ if [ ! -d /sys/firmware/devicetree/base/soc@0/remoteproc@2400000 ]; then
     echo "         Install a kernel-spx with patch 0004, then run this again."
 fi
 
-msg "Installing build dependencies"
-sudo dnf install -y git meson ninja-build gcc pkgconf glib2-devel libqmi-devel \
-    protobuf-c-devel protobuf-c-compiler python3-devel libgudev-devel \
-    polkit-devel systemd-devel
-
 msg "Installing the sensor DSP firmware and configuration from Windows"
 sudo install -Dm0644 "$SLPI_PKG/qcslpi8180.mbn" "$FW_DIR/qcslpi8180.mbn"
 sudo mkdir -p "$ROOT/sensors/config" "$ROOT/sensors/registry" "$ROOT/socinfo"
@@ -71,9 +77,28 @@ sudo cp "$CFG_PKG"/*.json "$CFG_PKG"/config_list.txt "$ROOT/sensors/config/"
 for f in hw_platform platform_subtype platform_subtype_id platform_version revision soc_id; do
     sudo cp "$CFG_PKG/$f" "$ROOT/socinfo/"
 done
+fi
 
-fetch() { # url dir
-    if [ -d "$2/.git" ]; then git -C "$2" pull -q --ff-only; else git clone -q "$1" "$2"; fi
+msg "Installing build dependencies"
+sudo dnf install -y git meson ninja-build gcc pkgconf glib2-devel libqmi-devel \
+    protobuf-c-devel protobuf-c-compiler python3-devel libgudev-devel \
+    polkit-devel systemd-devel
+
+fetch() { # url dir: clone or update, dropping earlier patches
+    if [ -d "$2/.git" ]; then
+        git -C "$2" reset -q --hard
+        git -C "$2" pull -q --ff-only
+    else
+        git clone -q "$1" "$2"
+    fi
+}
+apply_patches() { # name dir: the kit's fixes from tools/patches/<name>/
+    local p
+    for p in "$PATCH_DIR/$1"/*.patch; do
+        [ -e "$p" ] || continue
+        git -C "$2" apply "$p" || die "$(basename "$p") doesn't apply to the current $1; the kit needs updating"
+        echo "    applied $(basename "$p")"
+    done
 }
 mkdir -p "$SRC_DIR"
 
@@ -85,11 +110,13 @@ sudo ldconfig
 
 msg "Building libssc"
 fetch "$LIBSSC_REPO" "$SRC_DIR/libssc"
+apply_patches libssc "$SRC_DIR/libssc"
 (cd "$SRC_DIR/libssc" && rm -rf build && meson setup -q build && ninja -C build && sudo ninja -C build install)
 sudo ldconfig
 
 msg "Building iio-sensor-proxy with libssc support"
 fetch "$ISP_REPO" "$SRC_DIR/iio-sensor-proxy"
+apply_patches iio-sensor-proxy "$SRC_DIR/iio-sensor-proxy"
 (cd "$SRC_DIR/iio-sensor-proxy" && rm -rf build &&
     PKG_CONFIG_PATH=/usr/local/lib64/pkgconfig meson setup -q build -Dssc-support=enabled &&
     ninja -C build)
@@ -110,6 +137,9 @@ sudo tee "$ISP_DROPIN" >/dev/null <<'EOF'
 ExecStart=
 ExecStart=/usr/local/libexec/iio-sensor-proxy
 RestrictAddressFamilies=AF_UNIX AF_LOCAL AF_NETLINK AF_QIPCRTR
+# Fedora's unit doesn't restart it; come back after a crash.
+Restart=on-failure
+RestartSec=2
 EOF
 
 sudo tee "$SERVICE" >/dev/null <<EOF

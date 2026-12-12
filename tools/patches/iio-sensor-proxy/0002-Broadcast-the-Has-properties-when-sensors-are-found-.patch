@@ -1,0 +1,84 @@
+From 9761a2f7ba9c4e8b04154206c6e4d8f7286ab8d0 Mon Sep 17 00:00:00 2001
+From: Surface Pro X Fedora kit <spx@localhost>
+Date: Sat, 12 Dec 2026 16:23:08 +0100
+Subject: [PATCH] Broadcast the Has* properties when sensors are found or
+ change
+
+The daemon owns its bus name before it looks for sensors, and only sends
+PropertiesChanged to clients that have claimed a sensor. With libssc,
+finding the sensors runs the main loop, so a client reading
+HasAccelerometer when the service appears (KWin does, before claiming
+anything) can get "false", and is never told when the accelerometer is
+found. On the Surface Pro X this hid KDE's auto-rotate setting after
+every boot until the session was restarted.
+
+Also broadcast HasAccelerometer, HasAmbientLight and HasProximity after
+the initial search and whenever a sensor appears or disappears.
+---
+ src/iio-sensor-proxy.c | 36 ++++++++++++++++++++++++++++++++++++
+ 1 file changed, 36 insertions(+)
+
+diff --git a/src/iio-sensor-proxy.c b/src/iio-sensor-proxy.c
+index 9c7e8cd..6c0dc4e 100644
+--- a/src/iio-sensor-proxy.c
++++ b/src/iio-sensor-proxy.c
+@@ -373,6 +373,38 @@ send_dbus_event (SensorData     *data,
+ 	g_hash_table_destroy (ht);
+ }
+ 
++/*
++ * Announce the Has* properties to everyone, not only to clients that have
++ * claimed a sensor (send_dbus_event() only signals those). Clients such as
++ * KWin read HasAccelerometer when the service appears and only claim the
++ * sensor once it exists. With libssc, finding the sensors runs the main loop
++ * (its sync calls), so such a read can be answered "false" before the
++ * sensors are known, and without this the reader never learns otherwise.
++ */
++static void
++broadcast_has_properties (SensorData *data)
++{
++	GVariantBuilder props_builder;
++
++	g_variant_builder_init (&props_builder, G_VARIANT_TYPE ("a{sv}"));
++	g_variant_builder_add (&props_builder, "{sv}", "HasAccelerometer",
++			       g_variant_new_boolean (driver_type_exists (data, DRIVER_TYPE_ACCEL)));
++	g_variant_builder_add (&props_builder, "{sv}", "HasAmbientLight",
++			       g_variant_new_boolean (driver_type_exists (data, DRIVER_TYPE_LIGHT)));
++	g_variant_builder_add (&props_builder, "{sv}", "HasProximity",
++			       g_variant_new_boolean (driver_type_exists (data, DRIVER_TYPE_PROXIMITY)));
++
++	g_dbus_connection_emit_signal (data->connection,
++				       NULL,
++				       SENSOR_PROXY_DBUS_PATH,
++				       "org.freedesktop.DBus.Properties",
++				       "PropertiesChanged",
++				       g_variant_new ("(s@a{sv}@as)", SENSOR_PROXY_IFACE_NAME,
++						      g_variant_builder_end (&props_builder),
++						      g_variant_new_strv (NULL, 0)),
++				       NULL);
++}
++
+ static void
+ send_driver_changed_dbus_event (SensorData   *data,
+ 				DriverType    driver_type)
+@@ -387,6 +419,9 @@ send_driver_changed_dbus_event (SensorData   *data,
+ 		send_dbus_event (data, PROP_HAS_COMPASS);
+ 	else
+ 		g_assert_not_reached ();
++
++	if (driver_type != DRIVER_TYPE_COMPASS)
++		broadcast_has_properties (data);
+ }
+ 
+ static gboolean
+@@ -786,6 +821,7 @@ name_acquired_handler (GDBusConnection *connection,
+ 
+ 	send_dbus_event (data, PROP_ALL);
+ 	send_dbus_event (data, PROP_ALL_COMPASS);
++	broadcast_has_properties (data);
+ 	return;
+ 
+ bail:
+-- 
+2.43.0
+

@@ -29,7 +29,16 @@ Get-ChildItem $repo -Directory | Where-Object { $_.Name -match '^(qc|surfaceprox
 sudo reboot
 ```
 
-The script builds the three projects into `/usr/local`, so Fedora's packages are untouched. It also installs the udev rule, an iio-sensor-proxy drop-in and `spx-sensors.service`, which starts the DSP and hexagonrpcd at boot. Undo it with `./tools/setup-sensors.sh --remove`.
+The script builds the three projects into `/usr/local`, so Fedora's packages are untouched. Before building, it applies the kit's fixes from `tools/patches/` (see below). It also installs the udev rule, an iio-sensor-proxy drop-in and `spx-sensors.service`, which starts the DSP and hexagonrpcd at boot. Undo it with `./tools/setup-sensors.sh --remove`.
+
+To rebuild and reinstall the sensor stack later, for example after the kit's patches changed, run `./tools/setup-sensors.sh --rebuild`. It doesn't need the Windows files again.
+
+**The kit's fixes** (`tools/patches/`):
+
+- **libssc:** waiting for the sensor used 100% CPU, sometimes for minutes after boot while the sensor DSP starts; and a second open of the same sensor while one was still pending crashed iio-sensor-proxy (use-after-free).
+- **iio-sensor-proxy:** while libssc waited, a client releasing and claiming the accelerometer again (KWin does this when its request times out) opened the sensor a second time in the middle of the first open, which triggered that crash. The driver now applies such requests after the open finishes.
+- **iio-sensor-proxy:** KDE's auto-rotate setting was missing after every boot until you logged out and back in. iio-sensor-proxy goes on D-Bus before it has found the sensors, KWin asks then and gets "no accelerometer", and iio-sensor-proxy only told programs that had already claimed a sensor when it found one. It now announces the sensors to everyone.
+- iio-sensor-proxy also restarts after a crash now (`Restart=on-failure` in its drop-in).
 
 Known limits:
 

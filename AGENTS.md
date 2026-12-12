@@ -37,6 +37,7 @@ firmware/                  firmware package build script and spec
 support/                   support package spec and its files
 image/build-image.sh       turns the Fedora image into the USB image
 tools/                     setup scripts run on the Surface (touch, sensors, audio)
+tools/patches/<project>/   fixes the setup scripts apply to projects they build from source
 windows/                   PowerShell export of device and driver info from Windows
 docs/                      wiki source (Home, Building, Installation, hardware/, development/)
 .github/                   wiki sync workflow and script
