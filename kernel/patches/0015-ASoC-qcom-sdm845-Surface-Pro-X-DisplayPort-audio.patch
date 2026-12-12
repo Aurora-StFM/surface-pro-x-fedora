@@ -1,0 +1,129 @@
+From c9e67ff58c6b9405f6287fbd11d067eff7a2ad25 Mon Sep 17 00:00:00 2001
+From: Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>
+Date: Sat, 12 Dec 2026 19:28:46 +0100
+Subject: [PATCH] ASoC: qcom: sdm845: Surface Pro X: DisplayPort audio
+
+Add a MultiMedia4 front end and a DisplayPort playback link (q6afe
+DISPLAY_PORT_RX to the dp0 controller's HDMI codec) to the Surface Pro
+X sound card, so audio can play on a display on the bottom USB-C port.
+The legacy q6afe interface the SC8180X DSP uses has a single DisplayPort
+port.
+
+In the sdm845 machine driver, register a "DP0 Jack" for the link, so
+userspace knows when a display that takes audio is connected, and accept
+DISPLAY_PORT_RX in hw_params, startup and shutdown instead of logging
+"invalid dai id".
+---
+ .../boot/dts/qcom/sc8180x-surface-pro-x.dts   | 36 +++++++++++++++++++
+ sound/soc/qcom/sdm845.c                       |  6 ++++
+ 2 files changed, 42 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/sc8180x-surface-pro-x.dts b/arch/arm64/boot/dts/qcom/sc8180x-surface-pro-x.dts
+index 637b43042..fe47a6709 100644
+--- a/arch/arm64/boot/dts/qcom/sc8180x-surface-pro-x.dts
++++ b/arch/arm64/boot/dts/qcom/sc8180x-surface-pro-x.dts
+@@ -1469,6 +1469,13 @@ cpu {
+ 			};
+ 		};
+ 
++		mm4-dai-link {
++			link-name = "MultiMedia4";
++			cpu {
++				sound-dai = <&q6asmdai MSM_FRONTEND_DAI_MULTIMEDIA4>;
++			};
++		};
++
+ 		slim-dai-link {
+ 			link-name = "SLIM Playback";
+ 			cpu {
+@@ -1513,6 +1520,25 @@ codec {
+ 				sound-dai = <&wcd9340 2>;
+ 			};
+ 		};
++
++		/*
++		 * The DSP's (legacy q6afe) firmware interface has a single
++		 * DisplayPort port; it's wired to dp0, the bottom USB-C port.
++		 */
++		dp-dai-link {
++			link-name = "DisplayPort Playback";
++			cpu {
++				sound-dai = <&q6afedai DISPLAY_PORT_RX>;
++			};
++
++			platform {
++				sound-dai = <&q6routing>;
++			};
++
++			codec {
++				sound-dai = <&mdss_dp0>;
++			};
++		};
+ 	};
+ };
+ 
+@@ -1528,6 +1554,16 @@ dai@1 {
+ 	dai@2 {
+ 		reg = <MSM_FRONTEND_DAI_MULTIMEDIA3>;
+ 	};
++
++	dai@3 {
++		reg = <MSM_FRONTEND_DAI_MULTIMEDIA4>;
++	};
++};
++
++&q6afedai {
++	dai@104 {
++		reg = <DISPLAY_PORT_RX>;
++	};
+ };
+ 
+ &slimbam {
+diff --git a/sound/soc/qcom/sdm845.c b/sound/soc/qcom/sdm845.c
+index e6a3910df..8dfbaef05 100644
+--- a/sound/soc/qcom/sdm845.c
++++ b/sound/soc/qcom/sdm845.c
+@@ -33,6 +33,7 @@
+ 
+ struct sdm845_snd_data {
+ 	struct snd_soc_jack jack;
++	struct snd_soc_jack dp_jack;
+ 	bool jack_setup;
+ 	bool slim_port_setup;
+ 	bool stream_prepared[AFE_PORT_MAX];
+@@ -220,6 +221,7 @@ static int sdm845_snd_hw_params(struct snd_pcm_substream *substream,
+ 		break;
+ 	case QUATERNARY_MI2S_RX:
+ 	case SECONDARY_MI2S_RX:
++	case DISPLAY_PORT_RX:
+ 		break;
+ 	default:
+ 		pr_err("%s: invalid dai id 0x%x\n", __func__, cpu_dai->id);
+@@ -325,6 +327,8 @@ static int sdm845_dai_init(struct snd_soc_pcm_runtime *rtd)
+ 		pdata->slim_port_setup = true;
+ 
+ 		break;
++	case DISPLAY_PORT_RX:
++		return qcom_snd_dp_jack_setup(rtd, &pdata->dp_jack, 0);
+ 	default:
+ 		break;
+ 	}
+@@ -415,6 +419,7 @@ static int sdm845_snd_startup(struct snd_pcm_substream *substream)
+ 		}
+ 		break;
+ 	case SLIMBUS_0_RX...SLIMBUS_6_TX:
++	case DISPLAY_PORT_RX:
+ 		break;
+ 
+ 	default:
+@@ -464,6 +469,7 @@ static void  sdm845_snd_shutdown(struct snd_pcm_substream *substream)
+ 		break;
+ 	case SLIMBUS_0_RX...SLIMBUS_6_TX:
+ 	case QUATERNARY_MI2S_RX:
++	case DISPLAY_PORT_RX:
+ 		break;
+ 
+ 	default:
+-- 
+2.43.0
+

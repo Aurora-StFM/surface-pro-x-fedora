@@ -124,6 +124,15 @@ link bandwidth check, too (fixed in patch 0013). Without `link-frequencies`
 on the DP output endpoint the driver also caps the link at HBR2; patch 0014
 allows HBR3.
 
+### Audio
+
+Patch 0015 (kernel -18) adds a `DisplayPort Playback` link to the sound card:
+the DSP's `DISPLAY_PORT_RX` port, fed by a new MultiMedia4 stream (PCM device
+3), to the dp0 controller's HDMI codec, plus a `DP0 Jack` control. Support
+1.16 adds an `HDMI` device to the UCM profile using them. The SC8180X DSP is
+driven through the legacy q6afe interface, which has a single DisplayPort port
+(`AFE_PORT_ID_HDMI_OVER_DP_RX`), so audio only goes to the bottom port.
+
 ## What the Windows ACPI tables show
 
 From the DSDT of the 16 October 2026 Windows export, decompiled with `iasl`:

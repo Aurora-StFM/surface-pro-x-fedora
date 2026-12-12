@@ -13,6 +13,8 @@ The SMMU stream IDs come from the Surface's own Windows IORT table. [Hardware fi
 
 **What works:** the ADSP starts, SLIMbus comes up, the codec and both speaker amplifiers are detected, and the speakers play at normal volume.
 
+**External displays (testing):** kernel-spx 6.18.3-18 and `surface-pro-x-support` 1.16 play audio on a display connected to the **bottom** USB-C port; it shows up as its own output while the display is connected. The top port has no audio: the DSP has only one DisplayPort output. Details on [USB-C and DisplayPort](../development/USB-C-and-DisplayPort.md).
+
 **Speaker playback needs `surface-pro-x-support` 1.10 or later.** The codec wrongly reports a headphone plug (the Surface Pro X has no jack); with older profiles PipeWire switched to "headphones" and disconnected the speakers. 1.9 and later also make PipeWire play 16-bit: PipeWire would otherwise send 24-bit audio, which this DSP firmware plays about 48 dB too quietly (and crackly when turned up). The package includes a WirePlumber setting that makes PipeWire use 16-bit. Kernel-spx 6.18.3-9 also fixes the speakers' smart boost clock in the codec driver.
 
 **What does not work yet:**

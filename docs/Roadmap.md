@@ -88,6 +88,9 @@ working install is in [Handover](development/Handover.md).
      (patch 0013), and HBR3 is allowed (patch 0014). Still to do: four
      DisplayPort lanes (pin assignment C) for adapters that don't keep USB
      3, which needs `mode-switch` on the PHYs
+  5. testing in -18 and support 1.16: audio on the display (patch 0015).
+     The DSP's legacy interface has one DisplayPort port, so only the
+     bottom port gets audio; the top port would need a second DSP port
 - **Cameras** and **LTE**.
 
 ## Longer term
