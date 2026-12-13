@@ -150,8 +150,29 @@ working install is in [Handover](development/Handover.md).
   - **Battery:** charge, health (full vs design capacity, cycle count),
     charging state, and a charge limit if the EC exposes one (Windows'
     "Battery limit"/Smart Charging; to be found)
-  - **Pen:** pairing over Bluetooth (the top button), button mapping,
-    pressure curve, pen battery
+  - **Pen,** modelled on
+    [px13-sa205h-linux](https://github.com/gonzalezerik/px13-sa205h-linux)
+    (the ASUS Pen 3.0 on the ProArt PX13): a small user daemon plus a tray
+    icon and the settings page
+    - **touch-to-pair:** Microsoft's *Seamless Pairing for Windows Pens*,
+      done through vendor reports on the digitizer (register the host's
+      Bluetooth address, get the pen's address when it touches the screen,
+      hand over a pairing key, pair when the pen advertises). The PX13
+      project does it with stock BlueZ; Linux can't pair out-of-band, so it
+      uses passkey 0, which an eavesdropper at that moment could break. To
+      check first: whether the Surface Pro X digitizer (spi-hid, iptsd) has
+      the pairing collection. Fallback: pair from the app while the top
+      button is held until the light flashes white
+    - **battery:** the pen's Bluetooth battery level, in the tray and the
+      app, with notes when it's low, charging in the keyboard tray or picked
+      up again
+    - **top button:** single, double and long press (the pen sends Win+F20,
+      Win+F19 and Win+F18 over Bluetooth) each run a chosen command. The
+      daemon grabs the pen's Bluetooth keyboard so those keys never reach
+      the desktop (prior art: qzed's linux-surface-pen-button-remap)
+    - **pressure curve and side button:** KDE's drawing tablet settings,
+      linked from the app
+    - no haptics: Microsoft lists no Slim Pen 2 haptics on the Surface Pro X
   - **Display:** colour profiles (sRGB/vivid, like the Surface app), through
     KWin
   - **Audio:** speaker sound presets (PipeWire filter chain), audio DSP state
