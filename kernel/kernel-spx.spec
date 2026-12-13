@@ -84,6 +84,10 @@ done
 
 %changelog
 * Sun Dec 13 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
+- DisplayPort audio fails at once without a display instead of making the
+  DSP time out, which stalled WirePlumber (patch 0020)
+
+* Sun Dec 13 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
 - External displays: the full mode list on the first plug (patch 0019).
   A probe while the link came up saw the connector disconnected and
   cleared its EDID, leaving only modes up to 1024x768 until a replug

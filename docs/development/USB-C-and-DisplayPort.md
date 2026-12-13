@@ -136,9 +136,17 @@ cleared the connector's EDID; the next probe found no modes. Patch 0019
 ### Audio
 
 Patch 0015 (kernel -18) adds a `DisplayPort Playback` link to the sound card:
-the DSP's `DISPLAY_PORT_RX` port, fed by a new MultiMedia4 stream (PCM device
-3), to the dp0 controller's HDMI codec, plus a `DP0 Jack` control. Support
-1.16 adds an `HDMI` device to the UCM profile using them. The SC8180X DSP is
+the DSP's `DISPLAY_PORT_RX` port to the dp0 controller's HDMI codec, plus a
+`DP0 Jack` control (and a MultiMedia4 stream, now unused). The UCM profile's
+`HDMI` device (support 1.18) shares MultiMedia1 with the speakers, as the X1E
+profiles share it between headphones and DisplayPort: the verb routes it to
+the speakers and selecting HDMI moves it to `DISPLAY_PORT_RX`. Two earlier
+attempts failed: in 1.16 MultiMedia4 had no route while PipeWire probed it, so
+the device was dropped; in 1.17 it was routed to DisplayPort from the start,
+and with no display the DSP refuses the port (`AFE enable for port 0x6020
+failed`, error 9 and then a 3 s timeout), which stalled WirePlumber until it
+was killed. Patch 0020 (kernel -20) also fails the DisplayPort link's startup
+at once while `DP0 Jack` is off. The SC8180X DSP is
 driven through the legacy q6afe interface, which has a single DisplayPort port
 (`AFE_PORT_ID_HDMI_OVER_DP_RX`), so audio only goes to the bottom port.
 

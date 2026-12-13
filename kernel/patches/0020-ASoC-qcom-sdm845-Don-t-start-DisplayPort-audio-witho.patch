@@ -1,0 +1,41 @@
+From 31c3b9b0124d6a1f8d731e3aa1ceadc432a38539 Mon Sep 17 00:00:00 2001
+From: Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>
+Date: Sun, 13 Dec 2026 17:54:02 +0100
+Subject: [PATCH] ASoC: qcom: sdm845: Don't start DisplayPort audio without a
+ display
+
+With no display connected, the DSP refuses to start its DisplayPort
+port: "AFE enable for port 0x6020 failed", first with error 9 and then
+after a 3 s timeout. WirePlumber retried opening the stream while
+probing the card, stalled, and was killed by its watchdog, so the
+speakers never showed up either.
+
+Fail the DisplayPort link's startup with -ENODEV while the DP0 jack
+reports no display, before anything reaches the DSP.
+---
+ sound/soc/qcom/sdm845.c | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/sound/soc/qcom/sdm845.c b/sound/soc/qcom/sdm845.c
+index 8dfbaef05..939df9d4f 100644
+--- a/sound/soc/qcom/sdm845.c
++++ b/sound/soc/qcom/sdm845.c
+@@ -419,7 +419,15 @@ static int sdm845_snd_startup(struct snd_pcm_substream *substream)
+ 		}
+ 		break;
+ 	case SLIMBUS_0_RX...SLIMBUS_6_TX:
++		break;
+ 	case DISPLAY_PORT_RX:
++		/*
++		 * The DSP can't start its DisplayPort port without a display
++		 * (error 9, then a 3 s timeout per attempt), which stalls
++		 * PipeWire when it probes the card. Fail right away instead.
++		 */
++		if (!(data->dp_jack.status & SND_JACK_AVOUT))
++			return -ENODEV;
+ 		break;
+ 
+ 	default:
+-- 
+2.43.0
+

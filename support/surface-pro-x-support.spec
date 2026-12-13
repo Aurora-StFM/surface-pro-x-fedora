@@ -1,5 +1,5 @@
 Name:           surface-pro-x-support
-Version:        1.17
+Version:        1.18
 Release:        1
 Summary:        Fedora integration for the Microsoft Surface Pro X
 License:        MIT
@@ -133,6 +133,14 @@ fi
 /usr/share/alsa/ucm2/conf.d/sdm845/sdm845.conf
 
 %changelog
+* Sun Dec 13 2026 Surface Pro X Fedora kit <spx@localhost> - 1.18-1
+- Audio profile: fix WirePlumber stalling and no speakers (1.17). With
+  MultiMedia4 routed to DisplayPort from the start, WirePlumber's probe
+  made the DSP try to start DisplayPort without a display (3 s timeout per
+  attempt) until WirePlumber was killed. HDMI now shares MultiMedia1 with
+  the speakers, routed to DisplayPort only while HDMI is selected, as in
+  the X1E profiles; HDMI and Speaker are separate profiles again
+
 * Sun Dec 13 2026 Surface Pro X Fedora kit <spx@localhost> - 1.17-1
 - Audio profile: DisplayPort audio now shows up. MultiMedia4 is routed to
   DisplayPort in the verb instead of only when the HDMI device is enabled:
