@@ -96,8 +96,11 @@ or see the hardware. So:
   `Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>`.
 - Credit the agent with a `Co-Authored-By:` trailer.
 - Short imperative subject; the body explains *why*.
-- Work on a branch and open a pull request against `main`; the maintainer
-  merges. Don't rewrite published history.
+- Push directly to `main` (the maintainer asked for this, Dec 2026); no
+  branches or pull requests needed. Check before pushing: `bash -n` on
+  scripts, and for kernel patches, that every patch in `kernel/patches/`
+  still applies in order to a clean checkout of the pinned kernel and
+  touches only the files it should. Don't rewrite published history.
 
 ## Pitfalls already hit
 
