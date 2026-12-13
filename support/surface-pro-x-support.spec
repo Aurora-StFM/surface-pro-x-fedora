@@ -1,5 +1,5 @@
 Name:           surface-pro-x-support
-Version:        1.16
+Version:        1.17
 Release:        1
 Summary:        Fedora integration for the Microsoft Surface Pro X
 License:        MIT
@@ -133,6 +133,13 @@ fi
 /usr/share/alsa/ucm2/conf.d/sdm845/sdm845.conf
 
 %changelog
+* Sun Dec 13 2026 Surface Pro X Fedora kit <spx@localhost> - 1.17-1
+- Audio profile: DisplayPort audio now shows up. MultiMedia4 is routed to
+  DisplayPort in the verb instead of only when the HDMI device is enabled:
+  PipeWire probes each device's PCM, and a front end with no route can't
+  be opened, so the device was dropped. HDMI no longer conflicts with the
+  speakers (separate stream), so both outputs are offered side by side
+
 * Sat Dec 12 2026 Surface Pro X Fedora kit <spx@localhost> - 1.16-1
 - Audio profile: an HDMI/DisplayPort device for a display on the bottom
   USB-C port (needs kernel-spx 6.18.3-17, which adds the DisplayPort audio
