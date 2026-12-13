@@ -51,9 +51,12 @@ working install is in [Handover](development/Handover.md).
 - **Compass together with the accelerometer:** with both enabled, the
   accelerometer stops delivering data.
 - **Audio:**
-  - **speakers sometimes start popping rapidly** and only stopping the DSP
-    ends it (not stopping PipeWire). Highest priority: there's no speaker
-    protection. Capture with `tools/audio-pop-capture.sh` when it happens.
+  - **speakers sometimes start popping rapidly:** likely fixed in kernel
+    -21 (patch 0021), to be confirmed. The codec's headset detection ran on
+    the missing headphone jack and reported play/pause presses while the
+    speakers were on, so players paused and resumed over and over, and each
+    start and stop of the speaker path pops. If it still happens, capture
+    with `tools/audio-pop-capture.sh`; there's no speaker protection.
   - **one speaker silent after the DSP starts** (seen 13 Dec 2026, right
     speaker): both amplifiers are attached, but SoundWire reads and writes to
     them fail while the first stream starts (`trf on Slave N failed:-5`,

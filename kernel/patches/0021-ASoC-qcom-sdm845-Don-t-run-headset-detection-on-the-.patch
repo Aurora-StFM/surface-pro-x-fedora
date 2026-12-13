@@ -1,0 +1,85 @@
+From a293b3058d1ef21a4f77f47c1b0f94804f300a8b Mon Sep 17 00:00:00 2001
+From: Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>
+Date: Sun, 13 Dec 2026 23:42:46 +0100
+Subject: [PATCH] ASoC: qcom: sdm845: Don't run headset detection on the
+ Surface Pro X
+
+The Surface Pro X has no headphone jack, but the sound card still
+registered a Headset Jack with buttons and started the WCD9340's headset
+detection (MBHC) on the unconnected jack pins. It detects a plug at boot,
+and while the codec is powered for the speakers it reports button presses:
+KEY_PLAYPAUSE from the Headset Jack input device, so media players pause
+and resume by themselves, and each pause and resume stops and starts the
+speaker path, which pops.
+
+Don't create the headset jack or start headset detection on the Surface
+Pro X.
+---
+ sound/soc/qcom/sdm845.c | 16 +++++++++++++++-
+ 1 file changed, 15 insertions(+), 1 deletion(-)
+
+diff --git a/sound/soc/qcom/sdm845.c b/sound/soc/qcom/sdm845.c
+index 939df9d4f..a58028bd7 100644
+--- a/sound/soc/qcom/sdm845.c
++++ b/sound/soc/qcom/sdm845.c
+@@ -5,6 +5,7 @@
+ 
+ #include <dt-bindings/sound/qcom,q6afe.h>
+ #include <linux/module.h>
++#include <linux/of.h>
+ #include <linux/platform_device.h>
+ #include <sound/core.h>
+ #include <sound/pcm.h>
+@@ -34,6 +35,7 @@
+ struct sdm845_snd_data {
+ 	struct snd_soc_jack jack;
+ 	struct snd_soc_jack dp_jack;
++	bool no_headset_jack;
+ 	bool jack_setup;
+ 	bool slim_port_setup;
+ 	bool stream_prepared[AFE_PORT_MAX];
+@@ -260,7 +262,7 @@ static int sdm845_dai_init(struct snd_soc_pcm_runtime *rtd)
+ 	int rval, i;
+ 
+ 
+-	if (!pdata->jack_setup) {
++	if (!pdata->jack_setup && !pdata->no_headset_jack) {
+ 		rval = snd_soc_card_jack_new_pins(card, "Headset Jack",
+ 						  SND_JACK_HEADSET |
+ 						  SND_JACK_HEADPHONE |
+@@ -286,6 +288,8 @@ static int sdm845_dai_init(struct snd_soc_pcm_runtime *rtd)
+ 
+ 	switch (cpu_dai->id) {
+ 	case PRIMARY_MI2S_RX:
++		if (pdata->no_headset_jack)
++			break;
+ 		jack  = pdata->jack.jack;
+ 		component = codec_dai->component;
+ 
+@@ -316,6 +320,9 @@ static int sdm845_dai_init(struct snd_soc_pcm_runtime *rtd)
+ 					       WCD934X_DEFAULT_MCLK_RATE,
+ 					       SNDRV_PCM_STREAM_PLAYBACK);
+ 
++			if (pdata->no_headset_jack)
++				continue;
++
+ 			rval = snd_soc_component_set_jack(codec_dai->component,
+ 							  &pdata->jack, NULL);
+ 			if (rval != 0 && rval != -ENOTSUPP) {
+@@ -634,6 +641,13 @@ static int sdm845_snd_platform_probe(struct platform_device *pdev)
+ 		return ret;
+ 
+ 	data->card = card;
++	/*
++	 * The Surface Pro X has no headphone jack, but its WCD9340's headset
++	 * detection still runs on the unconnected jack pins: it detects a
++	 * plug at boot and then reports button presses (KEY_PLAYPAUSE) while
++	 * the codec is powered, so players pause and resume by themselves.
++	 */
++	data->no_headset_jack = of_machine_is_compatible("microsoft,surface-pro-x");
+ 	snd_soc_card_set_drvdata(card, data);
+ 
+ 	sdm845_add_ops(card);
+-- 
+2.43.0
+

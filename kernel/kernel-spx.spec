@@ -84,6 +84,12 @@ done
 
 %changelog
 * Sun Dec 13 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
+- No headset detection: the codec's headset detection ran on the missing
+  headphone jack and sent play/pause presses while the speakers were on,
+  so players paused and resumed by themselves and the speakers popped
+  (patch 0021)
+
+* Sun Dec 13 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
 - DisplayPort audio fails at once without a display instead of making the
   DSP time out, which stalled WirePlumber (patch 0020)
 
