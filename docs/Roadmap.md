@@ -155,7 +155,11 @@ working install is in [Handover](development/Handover.md).
   stock ones) with CPU/GPU caps, schedutil, and the EC mode.
 - **Lambda Manager.** A settings and status app for the Surface Pro X, laid
   out like Microsoft's Surface app on Windows, plus the kit's own controls
-  (in the spirit of ROG Control Center for ASUS laptops):
+  (in the spirit of ROG Control Center for ASUS laptops). Started 13 Dec 2026
+  in its own repository,
+  [Aurora-StFM/lambda-manager](https://github.com/Aurora-StFM/lambda-manager)
+  (C++, Kirigami): 0.1 has the Device, Battery and Kit controls pages, with a
+  KAuth root helper for the restarts. Still to do:
   - **Device:** model, serial number, UEFI, SAM and Type Cover firmware
     versions, kit package versions; export a diagnostics report
     (`surface-pro-x-diag`)
