@@ -48,7 +48,8 @@ mkdir -p "$BUILD"
 
 # Fail early if a setting the kit relies on did not survive olddefconfig.
 for opt in SECURITY_SELINUX=y BTRFS_FS=y BLK_DEV_NVME=y PCIE_QCOM=y \
-           QCOM_PD_MAPPER=m DRM_MSM=m ATH10K_SNOC=m SURFACE_AGGREGATOR=m; do
+           QCOM_PD_MAPPER=m DRM_MSM=m ATH10K_SNOC=m SURFACE_AGGREGATOR=m \
+           SURFACE_PLATFORM_PROFILE=m CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y; do
     grep -q "^CONFIG_${opt}\$" "$BUILD/.config" || die "CONFIG_${opt} missing from final config"
 done
 

@@ -17,6 +17,16 @@
 
 set -uo pipefail
 
+# The power profiles D-Bus interface, as KDE uses it. power-profiles-daemon
+# and tuned-ppd both provide it; powerprofilesctl only comes with the former.
+PPD=(net.hadess.PowerProfiles /net/hadess/PowerProfiles net.hadess.PowerProfiles)
+get_profile() {
+    busctl get-property "${PPD[@]}" ActiveProfile 2>/dev/null | sed 's/^s "\(.*\)"$/\1/'
+}
+set_profile() {
+    busctl set-property "${PPD[@]}" ActiveProfile s "$1"
+}
+
 OUT=~/power-profiles-$(date +%Y%m%d-%H%M).txt
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
@@ -54,6 +64,7 @@ ec_profile() {
     # SAM performance mode: TMP category (0x03), target 0x01, instance 0x00,
     # command 0x02 (get), as in linux-surface's surface_platform_profile.
     # 1 normal, 2 battery saver, 3 better performance, 4 best performance.
+    sudo modprobe surface_aggregator_cdev
     sudo python3 - <<'PY'
 import ctypes, fcntl, os, struct
 def ioc(d, nr, size): return (d << 30) | (size << 16) | (0xA5 << 8) | nr
@@ -88,24 +99,27 @@ rpm -q power-profiles-daemon tuned tuned-ppd 2>&1
 for s in power-profiles-daemon tuned tuned-ppd; do
     printf '%s: %s\n' "$s" "$(systemctl is-active $s 2>/dev/null)"
 done
-echo "== powerprofilesctl"
-powerprofilesctl 2>&1
+echo "== power profiles (D-Bus)"
+echo "active: $(get_profile)"
+busctl get-property "${PPD[@]}" Profiles 2>&1
+echo "== tuned-ppd profile mapping"
+cat /etc/tuned/ppd.conf 2>&1
 echo "== available cpufreq governors"
 cat /sys/devices/system/cpu/cpufreq/policy0/scaling_available_governors
 echo "== EC"
 ec_profile
 } > "$OUT" 2>&1
 
-orig=$(powerprofilesctl get 2>/dev/null)
+orig=$(get_profile)
 for prof in power-saver balanced performance; do
-    if powerprofilesctl set "$prof" 2>>"$OUT"; then
+    if set_profile "$prof" 2>>"$OUT"; then
         sleep 3
         snapshot > "$TMP/$prof"
     else
         echo "could not switch to $prof" > "$TMP/$prof"
     fi
 done
-[ -n "$orig" ] && powerprofilesctl set "$orig"
+[ -n "$orig" ] && set_profile "$orig"
 
 {
 echo
@@ -114,7 +128,8 @@ cat "$TMP/balanced"
 for prof in power-saver performance; do
     echo
     echo "== $prof: differences from balanced (cur= values change all the time)"
-    diff "$TMP/balanced" "$TMP/$prof" | grep '^[<>]' || echo "(no differences)"
+    d=$(diff "$TMP/balanced" "$TMP/$prof" | grep '^[<>]')
+    echo "${d:-(no differences)}"
 done
 } >> "$OUT"
 

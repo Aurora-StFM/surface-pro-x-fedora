@@ -1,0 +1,30 @@
+From c0d6b137f9944838ec6b97b7716819f925da2c83 Mon Sep 17 00:00:00 2001
+From: Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>
+Date: Sun, 13 Dec 2026 00:37:19 +0100
+Subject: [PATCH 18/18] platform/surface: aggregator_registry: Add platform
+ profile to the Surface Pro X
+
+The Surface Pro X's EC answers the TMP performance mode request (it
+reports mode 1, normal), like other 5th and later generation Surfaces.
+Add the platform profile device, which was a TODO, so
+surface_platform_profile can read and set it.
+---
+ drivers/platform/surface/surface_aggregator_registry.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/platform/surface/surface_aggregator_registry.c b/drivers/platform/surface/surface_aggregator_registry.c
+index dedc21d2e..e5011eebe 100644
+--- a/drivers/platform/surface/surface_aggregator_registry.c
++++ b/drivers/platform/surface/surface_aggregator_registry.c
+@@ -367,7 +367,7 @@ static const struct software_node *ssam_node_group_spx[] = {
+ 	&ssam_node_sam_rtc,
+ 	&ssam_node_bat_ac,
+ 	&ssam_node_bat_main,
+-	// TODO: platform profile
++	&ssam_node_tmp_perf_profile,
+ 	&ssam_node_tmp_sensors,
+ 	&ssam_node_kip_tablet_switch,
+ 	&ssam_node_hid_kip_keyboard,
+-- 
+2.43.0
+
