@@ -152,10 +152,14 @@ working install is in [Handover](development/Handover.md).
   its top clock (counterproductive without a fan); the GPU is never
   touched. Plan: kernel -18 exposes the EC's performance mode as a platform
   profile (patches 0017/0018); `tools/power-measure.sh` measures energy per
-  task at different fast-cluster caps; then the support package extends
+  task at different fast-cluster caps, what the EC modes change under a
+  long full load (throttling, clocks, power), and energy per frame at
+  different GPU caps; then the support package extends
   tuned's `powersave`, `balanced(-battery)` and `throughput-performance`
   profiles (same-named profiles in `/etc/tuned/profiles` that include the
-  stock ones) with CPU/GPU caps, schedutil, and the EC mode.
+  stock ones) with CPU/GPU caps, schedutil, and the EC mode (performance
+  keeps schedutil instead of pinning clocks), and Lambda Manager gets one
+  Windows-style slider (Best battery / Balanced / Best performance).
 - **Lambda Manager.** A settings and status app for the Surface Pro X, laid
   out like Microsoft's Surface app on Windows, plus the kit's own controls
   (in the spirit of ROG Control Center for ASUS laptops). Started 13 Dec 2026
