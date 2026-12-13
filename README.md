@@ -50,7 +50,7 @@ Tested on an SQ1, last updated December 2026.
 | Compass | Works on its own, but not together with the accelerometer yet |
 | Lid switch (closing the Type Cover) | Testing: kernel-spx 6.18.3-8 or later (device tree patch 0006) |
 | Ambient light | The sensor reads correctly (TCS3430 driver, patch 0010), but sleep hangs while the driver is loaded, so `surface-pro-x-support` 1.15 blacklists it. To use it anyway and give up sleep: `sudo touch /etc/modprobe.d/surface-pro-x-tcs3430.conf`. See the [Roadmap](docs/Roadmap.md) |
-| External displays (USB-C to HDMI/DisplayPort) | Works with kernel-spx 6.18.3-16 or later, both ports. Through a hub that keeps USB 3 (most do), the display gets two DisplayPort lanes, which is enough for 3440x1440 at 60 Hz. Audio on the display: testing, bottom port only (kernel-spx 6.18.3-18 and `surface-pro-x-support` 1.16). See [USB-C and DisplayPort](docs/development/USB-C-and-DisplayPort.md) |
+| External displays (USB-C to HDMI/DisplayPort) | Works with kernel-spx 6.18.3-16 or later, both ports. Through a hub that keeps USB 3 (most do), the display gets two DisplayPort lanes, which is enough for 3440x1440 at 60 Hz. Audio on the display: not working yet (the audio DSP doesn't start its DisplayPort output). See [USB-C and DisplayPort](docs/development/USB-C-and-DisplayPort.md) |
 | Proximity | Not working yet |
 | Cameras, LTE | Not working yet. See [Hardware findings](docs/development/Hardware-findings.md) |
 | GTK 4 apps (GNOME apps, Flatpaks) | Can draw with corrupted, displaced tiles (GTK's Vulkan renderer, turnip on the Adreno 680). Per app: `GSK_RENDERER=ngl <app>` or `TU_DEBUG=sysmem`. See [Hardware findings](docs/development/Hardware-findings.md). |

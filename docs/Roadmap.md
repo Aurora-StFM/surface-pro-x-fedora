@@ -108,7 +108,9 @@ working install is in [Handover](development/Handover.md).
      (patch 0013), and HBR3 is allowed (patch 0014). Still to do: four
      DisplayPort lanes (pin assignment C) for adapters that don't keep USB
      3, which needs `mode-switch` on the PHYs
-  5. testing in -18 and support 1.16: audio on the display (patch 0015).
+  5. audio on the display (patch 0015): the DSP doesn't start its
+     DisplayPort port even with a display connected; to research against
+     Qualcomm's downstream kernel (see the USB-C page).
      The DSP's legacy interface has one DisplayPort port, so only the
      bottom port gets audio; the top port would need a second DSP port
 - **Cameras** and **LTE**.

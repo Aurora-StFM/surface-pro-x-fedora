@@ -146,7 +146,19 @@ the device was dropped; in 1.17 it was routed to DisplayPort from the start,
 and with no display the DSP refuses the port (`AFE enable for port 0x6020
 failed`, error 9 and then a 3 s timeout), which stalled WirePlumber until it
 was killed. Patch 0020 (kernel -20) also fails the DisplayPort link's startup
-at once while `DP0 Jack` is off. The SC8180X DSP is
+at once while `DP0 Jack` is off.
+
+**Not working yet (13 Dec 2026).** With a display connected (jack on, ELD
+valid) and the HDMI profile selected, the DSP doesn't answer
+`AFE_PORT_CMD_DEVICE_START` (0x100e5) for port 0x6020: the first attempt
+times out after 3 s (-110) and a retry gets `ADSP_EALREADY` (9). The DSP
+apparently waits for something mainline doesn't do. Candidates to check
+against Qualcomm's downstream kernel for this generation (msm-4.14,
+SM8150/SC8180X): DisplayPort-specific AFE parameters such as the DPTX
+controller index (`AFE_PARAM_ID_HDMI_DPTX_IDX_CFG`; the SC8180X has three DP
+controllers), and the order in which the DP controller's audio engine and
+the AFE port are started. Support 1.20 removes the HDMI device from the
+profile until then; the kernel parts (patches 0015, 0020) stay. The SC8180X DSP is
 driven through the legacy q6afe interface, which has a single DisplayPort port
 (`AFE_PORT_ID_HDMI_OVER_DP_RX`), so audio only goes to the bottom port.
 
