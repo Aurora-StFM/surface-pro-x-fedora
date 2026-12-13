@@ -158,8 +158,13 @@ working install is in [Handover](development/Handover.md).
   (in the spirit of ROG Control Center for ASUS laptops). Started 13 Dec 2026
   in its own repository,
   [Aurora-StFM/lambda-manager](https://github.com/Aurora-StFM/lambda-manager)
-  (C++, Kirigami): 0.1 has the Device, Battery and Kit controls pages, with a
-  KAuth root helper for the restarts. Still to do:
+  (C++, Kirigami): Device, Battery, Performance (power profile, the EC's
+  power mode, live clocks), Pen (Bluetooth status, battery, pairing,
+  top-button commands through `lambda-manager-pen`) and Kit controls, with a
+  KAuth root helper. The pen's keyboard device goes away while the pen
+  sleeps (BlueZ only keeps disconnected keyboards; the Slim Pen's appearance
+  0x03c7 isn't one, so `UserspaceHID=persist` doesn't help); opening it the
+  moment it appears catches the press that wakes the pen. Still to do:
   - **Device:** model, serial number, UEFI, SAM and Type Cover firmware
     versions, kit package versions; export a diagnostics report
     (`surface-pro-x-diag`)
@@ -170,7 +175,12 @@ working install is in [Handover](development/Handover.md).
     [px13-sa205h-linux](https://github.com/gonzalezerik/px13-sa205h-linux)
     (the ASUS Pen 3.0 on the ProArt PX13): a small user daemon plus a tray
     icon and the settings page
-    - **touch-to-pair:** Microsoft's *Seamless Pairing for Windows Pens*,
+    - **touch-to-pair:** the Surface Pro X digitizer (spi-hid 045E:0996)
+      has an older form of the collection (usage page 0xFFF4): feature 0x56
+      host address as in the current spec, input 0x54 (4-byte vendor field,
+      pen address, address type), output 0x55 with an 8-byte key (16 bytes
+      in the current spec), no capability report. To try on the device.
+      Original plan: Microsoft's *Seamless Pairing for Windows Pens*,
       done through vendor reports on the digitizer (register the host's
       Bluetooth address, get the pen's address when it touches the screen,
       hand over a pairing key, pair when the pen advertises). The PX13
