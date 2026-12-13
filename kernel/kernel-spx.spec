@@ -83,6 +83,11 @@ done
 %ghost %dir /boot/dtb-%{kver}
 
 %changelog
+* Sun Dec 13 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
+- External displays: the full mode list on the first plug (patch 0019).
+  A probe while the link came up saw the connector disconnected and
+  cleared its EDID, leaving only modes up to 1024x768 until a replug
+
 * Sat Dec 12 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
 - Audio on a display on the bottom USB-C port (patch 0015): DisplayPort
   playback link from the DSP to dp0, a MultiMedia4 stream for it, and a

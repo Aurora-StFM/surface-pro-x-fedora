@@ -124,6 +124,15 @@ link bandwidth check, too (fixed in patch 0013). Without `link-frequencies`
 on the DP output endpoint the driver also caps the link at HBR2; patch 0014
 allows HBR3.
 
+Kernel -18 on the same hub: 100 Hz is no longer offered (the hub's link is
+two lanes at HBR2), and 60 Hz is the highest mode. Once, right after
+plugging in, only 1024x768 and lower were offered until the HDMI cable was
+replugged: `drm_bridge_connector` sends the hot-plug uevent as soon as HPD
+goes high, KWin probed while the DP driver was still reading the EDID and
+training the link, saw the connector disconnected, and the probe helper
+cleared the connector's EDID; the next probe found no modes. Patch 0019
+(kernel -19) restores the EDID the DP driver read in `.get_modes`.
+
 ### Audio
 
 Patch 0015 (kernel -18) adds a `DisplayPort Playback` link to the sound card:

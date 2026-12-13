@@ -1,0 +1,49 @@
+From 1a771f7c668dff2a81b13e84c5116ba898ddcbce Mon Sep 17 00:00:00 2001
+From: Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>
+Date: Sun, 13 Dec 2026 16:49:23 +0100
+Subject: [PATCH] drm/msm/dp: Restore the EDID when getting modes
+
+With an external HPD bridge (USB-C DP alt mode), drm_bridge_connector
+sends the hotplug uevent as soon as HPD goes high, while the DP driver
+is still reading the EDID and training the link in its event thread.
+A probe from userspace in that window sees link_ready false, reports
+the connector disconnected, and drm_helper_probe_single_connector_modes()
+then clears the connector's EDID property, which the DP driver had just
+set. The next probe, after link_ready, gets its modes from the cleared
+property: none, so only the no-EDID fallback modes up to 1024x768.
+
+Update the connector from the EDID the panel read on hot-plug before
+adding modes, like other drivers do in .get_modes.
+
+Seen on the Surface Pro X with a 3440x1440 monitor behind a USB-C hub:
+"failed to get DP sink modes, rc=0" about 90 ms after HPD, and only
+1024x768 and lower offered until the cable was replugged.
+---
+ drivers/gpu/drm/msm/dp/dp_panel.c | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/gpu/drm/msm/dp/dp_panel.c b/drivers/gpu/drm/msm/dp/dp_panel.c
+index 15b7f6c71..03f6e7407 100644
+--- a/drivers/gpu/drm/msm/dp/dp_panel.c
++++ b/drivers/gpu/drm/msm/dp/dp_panel.c
+@@ -254,8 +254,16 @@ int msm_dp_panel_get_modes(struct msm_dp_panel *msm_dp_panel,
+ 		return -EINVAL;
+ 	}
+ 
+-	if (msm_dp_panel->drm_edid)
++	/*
++	 * Use the EDID read on hot-plug, not only what's left in the
++	 * connector's EDID property: a probe that ran while the link was
++	 * still being brought up saw the connector disconnected and cleared
++	 * that property, which left only the no-EDID fallback modes.
++	 */
++	if (msm_dp_panel->drm_edid) {
++		drm_edid_connector_update(connector, msm_dp_panel->drm_edid);
+ 		return drm_edid_connector_add_modes(connector);
++	}
+ 
+ 	return 0;
+ }
+-- 
+2.43.0
+
