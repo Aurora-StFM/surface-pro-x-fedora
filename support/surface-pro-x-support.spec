@@ -1,5 +1,5 @@
 Name:           surface-pro-x-support
-Version:        1.18
+Version:        1.19
 Release:        1
 Summary:        Fedora integration for the Microsoft Surface Pro X
 License:        MIT
@@ -133,6 +133,12 @@ fi
 /usr/share/alsa/ucm2/conf.d/sdm845/sdm845.conf
 
 %changelog
+* Sun Dec 13 2026 Surface Pro X Fedora kit <spx@localhost> - 1.19-1
+- Audio profile: HDMI priority 50, below the speakers (100). With 200,
+  WirePlumber picked the HDMI profile with no display connected; the
+  DisplayPort link refused to start and the card was left with no
+  profile, so the speakers disappeared. The monitor is now picked by hand
+
 * Sun Dec 13 2026 Surface Pro X Fedora kit <spx@localhost> - 1.18-1
 - Audio profile: fix WirePlumber stalling and no speakers (1.17). With
   MultiMedia4 routed to DisplayPort from the start, WirePlumber's probe
