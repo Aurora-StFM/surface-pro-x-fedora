@@ -1,5 +1,5 @@
 Name:           surface-pro-x-support
-Version:        1.20
+Version:        1.21
 Release:        1
 Summary:        Fedora integration for the Microsoft Surface Pro X
 License:        MIT
@@ -26,6 +26,10 @@ Source19:       surface-pro-x-audio-sleep
 Source20:       surface-pro-x-audio-sleep.service
 Source21:       surface-pro-x-touch-resume.service
 Source22:       surface-pro-x-tcs3430.conf
+Source23:       tuned-powersave.conf
+Source24:       tuned-balanced-battery.conf
+Source25:       tuned-balanced.conf
+Source26:       tuned-throughput-performance.conf
 
 Requires:       systemd-udev
 Requires:       dracut
@@ -81,6 +85,12 @@ install -Dm0644 %{SOURCE21} %{buildroot}/usr/lib/systemd/system/surface-pro-x-to
 ln -s ../surface-pro-x-touch-resume.service %{buildroot}/usr/lib/systemd/system/sleep.target.wants/surface-pro-x-touch-resume.service
 install -Dm0644 %{SOURCE6} %{buildroot}/usr/lib/systemd/system-preset/50-surface-pro-x.preset
 install -Dm0644 %{SOURCE22} %{buildroot}/usr/lib/modprobe.d/surface-pro-x-tcs3430.conf
+# Surface versions of the tuned profiles KDE's power slider uses (through
+# tuned-ppd); each includes Fedora's profile of the same name.
+install -Dm0644 %{SOURCE23} %{buildroot}/etc/tuned/profiles/powersave/tuned.conf
+install -Dm0644 %{SOURCE24} %{buildroot}/etc/tuned/profiles/balanced-battery/tuned.conf
+install -Dm0644 %{SOURCE25} %{buildroot}/etc/tuned/profiles/balanced/tuned.conf
+install -Dm0644 %{SOURCE26} %{buildroot}/etc/tuned/profiles/throughput-performance/tuned.conf
 install -Dm0755 %{SOURCE7} %{buildroot}/usr/sbin/surface-pro-x-install
 install -Dm0755 %{SOURCE8} %{buildroot}/usr/sbin/surface-pro-x-diag
 mkdir -p %{buildroot}/var/lib/rmtfs
@@ -131,8 +141,31 @@ fi
 /usr/share/alsa/ucm2/Microsoft/SurfaceProX/SurfaceProX.conf
 /usr/share/alsa/ucm2/Microsoft/SurfaceProX/HiFi.conf
 /usr/share/alsa/ucm2/conf.d/sdm845/sdm845.conf
+%dir /etc/tuned/profiles/powersave
+%dir /etc/tuned/profiles/balanced-battery
+%dir /etc/tuned/profiles/balanced
+%dir /etc/tuned/profiles/throughput-performance
+%config(noreplace) /etc/tuned/profiles/powersave/tuned.conf
+%config(noreplace) /etc/tuned/profiles/balanced-battery/tuned.conf
+%config(noreplace) /etc/tuned/profiles/balanced/tuned.conf
+%config(noreplace) /etc/tuned/profiles/throughput-performance/tuned.conf
+
+%posttrans
+# Re-apply the active power profile with the Surface versions.
+systemctl try-restart tuned.service >/dev/null 2>&1 || :
+
+%postun
+if [ $1 -eq 0 ]; then
+    systemctl try-restart tuned.service >/dev/null 2>&1 || :
+fi
 
 %changelog
+* Mon Dec 14 2026 Surface Pro X Fedora kit <spx@localhost> - 1.21-1
+- Power profiles: Surface versions of tuned's powersave (fast cores capped
+  at 1882 MHz, GPU at 315 MHz), balanced-battery (fast cores at 2362 MHz)
+  and throughput-performance (schedutil instead of pinned clocks), from
+  measurements on the Surface
+
 * Sun Dec 13 2026 Surface Pro X Fedora kit <spx@localhost> - 1.20-1
 - Audio profile: remove the HDMI device for now. With a display connected
   the DSP doesn't answer the DisplayPort port start (3 s timeout, then

@@ -9,8 +9,9 @@ TOP="$WORK_DIR/rpmbuild-support"
 rm -rf "$TOP"
 mkdir -p "$TOP/SOURCES" "$RPM_DIR"
 cp -r "$KIT_DIR"/support/files/. "$TOP/SOURCES/"
-# rpmbuild looks up SourceN files by basename, so the UCM files go flat too.
+# rpmbuild looks up SourceN files by basename, so the UCM and tuned files go flat too.
 cp "$KIT_DIR"/support/files/ucm/* "$TOP/SOURCES/"
+cp "$KIT_DIR"/support/files/tuned/* "$TOP/SOURCES/"
 
 msg "Packaging surface-pro-x-support RPM"
 rpmbuild -bb --define "_topdir $TOP" "$KIT_DIR/support/surface-pro-x-support.spec"
