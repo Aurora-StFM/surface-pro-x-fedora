@@ -39,8 +39,11 @@ working install is in [Handover](development/Handover.md).
 - **FEX** (x86 apps): `dnf install fex-emu fex-emu-utils`, removing
   `qemu-user-static` and `binfmt-dispatcher`, and `~/.fex-emu/Config.json`
   with the GL and Vulkan thunks. Turn this into `tools/setup-fex.sh`.
-- **GTK 4 apps:** per-app `GSK_RENDERER=ngl` flatpak overrides. Document a
-  list, or find a fix that works system-wide.
+- **GTK 4 apps:** Lambda Manager 0.6 has a switch that sets
+  `GSK_RENDERER=ngl` for every Flatpak app (Flatpak's global user override;
+  only GTK 4 reads it). For the atomic image: ship it as the system default
+  (`/var/lib/flatpak/overrides/global`), and report the turnip GMEM
+  corruption to Mesa for the real fix.
 - **Fresh install test:** build an image from the current kit (Fedora 45 is
   out) and follow the README from scratch on the Surface; every extra step
   needed is a bug in the kit.
