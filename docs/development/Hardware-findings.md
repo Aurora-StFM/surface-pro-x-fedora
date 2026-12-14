@@ -266,3 +266,10 @@ All three sensors already have Linux drivers, and they're the same sensors other
 - i2c0 0x39 reports chip ID 0xdc (REVID 0x41): an AMS TCS3430, as the Windows data (MSHW0184) suggested, not the APDS9960 in the device tree. apds9960 bound anyway (similar register map: ENABLE 0x80, ATIME 0x81, data from 0x94) but every value read 0; it also writes APDS-only registers (0x8e/0x8f, gesture block) that are reserved on the TCS3430.
 - Set up by hand with datasheet defaults (CFG3 0x0c, AZ_CONFIG 0x7f, 16x gain, 100 ms, PON+AEN) the chip works: indoors X/Y/Z/IR read only 0-2 counts (dark ink in front of the sensor), a lamp gives ~1000-1700. `tools/als-test.sh` does this test.
 - Kernel patch 0010 (6.18.3-12) adds a `tcs3430` IIO driver: `in_illuminance_input` from Y with autogain 1x-128x at 200 ms, raw X/Y/Z/IR, and a `lux_coef` module parameter (default 20000, lux = Y * coef / (gain * t_ms)) for calibration against a reference lux meter.
+
+## Battery power reading and the EC modes (14 Dec 2026)
+
+- The battery's power reading (`power_now`, from the EC through surface_battery; the driver caches it for only 1 s) lags the real draw. At idle the EC updated it only every 10-30 s; after a load step it moved in steps, then smoothly, and took about 30 s to settle (decay half-life about 10 s). Runs shorter than a minute under-read the load badly (4 fast cores at 3 GHz looked like +0.6 W). `tools/power-measure.sh` now runs each test for minutes and averages only after the first 60 s.
+- Idle on battery with the screen at brightness 2662: about 5.5-6.1 W. 8 cores busy (`yes`): about 8.8 W.
+- The EC modes (platform profile low-power, balanced, performance) made no difference under 150 s of all 8 cores flat out: the same work (43-44 xz jobs), about 9.7 W, the fast cores at 2995 MHz throughout with no throttling, at most 49 C.
+

@@ -2,7 +2,7 @@
 # Measure what the Surface Pro X's power controls do, to choose the settings
 # for the kit's power profiles.
 #
-#   tools/power-measure.sh            all three tests, about 30 minutes
+#   tools/power-measure.sh            all three tests, about 40 minutes
 #   tools/power-measure.sh cpu ec     only the tests named (cpu, ec, gpu)
 #
 # Run it on battery (charger unplugged), with KDE's power profile on
@@ -10,12 +10,17 @@
 # touch the Surface while it runs. It needs sudo for the frequency limits and
 # the EC mode, and puts every setting back at the end.
 #
+# The battery's power reading lags: the EC updates it only every 10-30 s at
+# times and smooths it (it takes about 30 s to settle after the load
+# changes; measured 14 Dec 2026). So every run lasts a few minutes, and the
+# average power only counts the samples after the first SETTLE seconds.
+#
 # cpu: fast-core caps. For each cap on the fast cluster (cpu4-7; the
-#      efficient cores cpu0-3 keep their full range) it runs the same fixed
-#      amount of work on the fast cores (xz compression, one job per core).
-#      Per cap: how long the work took, the average power, and the energy it
-#      cost (power x time). Less energy for the same work means longer
-#      battery life; a longer time means the Surface feels slower.
+#      efficient cores cpu0-3 keep their full range) the fast cores run xz
+#      flat out (one job per core) for CPU_SECONDS. Per cap: jobs finished
+#      per minute (speed), the settled power, and the energy per job above
+#      idle. Less energy per job means longer battery life; fewer jobs per
+#      minute means the Surface feels slower.
 # ec:  the EC's performance mode (the platform profile: low-power, balanced,
 #      performance). In each mode, every core runs xz flat out for a few
 #      minutes, long enough for the Surface to heat up and slow down. Per
@@ -24,8 +29,9 @@
 #      down, and the hottest temperature. If the modes come out the same,
 #      the EC mode doesn't change anything Linux can see.
 # gpu: GPU caps. For each cap on the GPU's top clock it renders a glmark2
-#      scene off-screen for 30 s. Per cap: frames per second, the average
-#      power, and the energy per frame (mJ).
+#      scene off-screen at the screen's size for GPU_SECONDS. Per cap: frames
+#      per second, the settled power, and the energy per frame above idle
+#      (mJ).
 #
 # An idle measurement first gives the baseline (screen and the rest of the
 # system), and the results are written to ~/power-measure-<date>.txt.
@@ -35,12 +41,15 @@ set -euo pipefail
 POLICY=/sys/devices/system/cpu/cpufreq/policy4
 BIG_CPUS=4-7
 JOBS=4
-TARGET_SECONDS=40      # cpu: length of each run at the highest frequency
+SETTLE=60              # seconds before the power reading counts
+IDLE_SECONDS=90
+CPU_SECONDS=150        # cpu: length of each run
 COOLDOWN=45            # cpu, gpu: seconds between runs
 EC_SECONDS=150         # ec: length of each flat-out run
 EC_MODES="low-power balanced performance"
-GPU_SECONDS=30
-GPU_SCENE=refract
+GPU_SECONDS=120
+GPU_SCENE=terrain
+GPU_SIZE=1920x1280
 OUT=~/power-measure-$(date +%Y%m%d-%H%M).txt
 
 tests=("$@")
@@ -128,8 +137,9 @@ set_cpu_cap() { echo "$1" | sudo tee $POLICY/scaling_max_freq >/dev/null; }
 set_gpu_cap() { echo "$1" | sudo tee "$gpu/max_freq" >/dev/null; }
 
 # Sample power, temperature and the fast cores' clock every half second while
-# a command runs; print "<seconds> <average mW> <max temp C>". The samples
-# stay in $WORK/samples ("<seconds since start> <mW> <C> <kHz>").
+# a command runs; print "<seconds> <average mW> <max temp C>", the average
+# over the samples after the first SETTLE seconds. The samples stay in
+# $WORK/samples ("<seconds since start> <mW> <C> <kHz>").
 measure() {
     local samples=$WORK/samples start end
     : > "$samples"
@@ -142,8 +152,9 @@ measure() {
     "$@"
     end=$(date +%s.%N)
     kill $sampler; wait $sampler 2>/dev/null || :
-    awk -v s="$start" -v e="$end" \
-        '{ p += $2; n++; if ($3 > m) m = $3 } END { printf "%.1f %d %d\n", e - s, p / n, m }' "$samples"
+    awk -v s="$start" -v e="$end" -v settle="$SETTLE" \
+        '{ if ($1 >= settle) { p += $2; n++ }; if ($3 > m) m = $3 }
+         END { printf "%.1f %d %d\n", e - s, (n ? p / n : 0), m }' "$samples"
 }
 
 # Wait until the Surface has cooled to near its idle temperature (at most
@@ -158,30 +169,16 @@ cool_down() {
 
 seq 1 2500000 > "$WORK/data"
 
-# cpu: PASSES rounds of one xz job per fast core.
-work() {
-    local pass j pids
-    for (( pass = 0; pass < PASSES; pass++ )); do
-        pids=()
-        for (( j = 0; j < JOBS; j++ )); do
-            taskset -c $BIG_CPUS xz -6 -T1 -c "$WORK/data" > /dev/null &
-            pids+=($!)
-        done
-        # Only these jobs: a bare "wait" would also wait for the sampler.
-        wait "${pids[@]}"
-    done
-}
-
-# ec: one xz loop per core for EC_SECONDS; each finished job adds a line to
-# $WORK/done.
+# xz loops for a while: flat_out <cpus> <loops> <seconds>. Each finished
+# job adds a line to $WORK/done.
 flat_out() {
     local j loops=()
     : > "$WORK/done"
-    for (( j = 0; j < $(nproc); j++ )); do
-        ( while :; do xz -6 -T1 -c "$WORK/data" > /dev/null && echo >> "$WORK/done"; done ) &
+    for (( j = 0; j < $2; j++ )); do
+        ( while :; do taskset -c "$1" xz -6 -T1 -c "$WORK/data" > /dev/null && echo >> "$WORK/done"; done ) &
         loops+=($!)
     done
-    sleep $EC_SECONDS
+    sleep "$3"
     kill "${loops[@]}" 2>/dev/null || :
     pkill -f "xz -6 -T1 -c $WORK/data" 2>/dev/null || :
     wait "${loops[@]}" 2>/dev/null || :
@@ -189,7 +186,7 @@ flat_out() {
 
 # gpu: one glmark2 scene, off-screen, for GPU_SECONDS.
 render() {
-    $glmark --off-screen -b "$GPU_SCENE:duration=$GPU_SECONDS" > "$WORK/glmark" 2>&1 || :
+    $glmark --off-screen -s $GPU_SIZE -b "$GPU_SCENE:duration=$GPU_SECONDS" > "$WORK/glmark" 2>&1 || :
 }
 
 # Frequencies at about 100, 80, 65 and 50% of the highest, picked from a
@@ -214,9 +211,8 @@ echo "fast cluster frequencies: $(cat $POLICY/scaling_available_frequencies)"
 echo "battery: $(cat "$battery/capacity")%, brightness: $(cat /sys/class/backlight/*/brightness 2>/dev/null | head -1)"
 } | tee "$OUT"
 
-echo "Measuring idle power for 30 s (don't touch the Surface)..."
-sleep 5
-read -r _ idle_mw idle_temp < <(measure sleep 30)
+echo "Measuring idle power for ${IDLE_SECONDS} s (don't touch the Surface)..."
+read -r _ idle_mw idle_temp < <(SETTLE=$(( IDLE_SECONDS / 2 )) measure sleep $IDLE_SECONDS)
 echo "idle: ${idle_mw} mW, ${idle_temp} C" | tee -a "$OUT"
 
 if want cpu; then
@@ -224,22 +220,17 @@ if want cpu; then
     hw_max=$(cat $POLICY/cpuinfo_max_freq)
     read -r -a caps < <(pick_caps "$hw_max" "${freqs[@]}")
 
-    # Calibrate the amount of work to about TARGET_SECONDS at full speed.
-    set_cpu_cap "$hw_max"
-    PASSES=1
-    read -r one_pass _ _ < <(measure work)
-    PASSES=$(awk -v t="$TARGET_SECONDS" -v p="$one_pass" 'BEGIN { n = int(t / p + 0.999); print (n < 1 ? 1 : n) }')
-    echo -e "\n== cpu: fast-core caps, $PASSES passes of $JOBS xz jobs (one pass took ${one_pass} s)" | tee -a "$OUT"
-
-    printf '%-10s %8s %9s %10s %10s %7s\n' "cap MHz" "time s" "avg mW" "energy J" "above idle" "max C" | tee -a "$OUT"
+    echo -e "\n== cpu: fast-core caps, $JOBS xz loops on cpu$BIG_CPUS for ${CPU_SECONDS} s, power after ${SETTLE} s" | tee -a "$OUT"
+    printf '%-10s %9s %9s %10s %12s %7s\n' "cap MHz" "jobs/min" "avg mW" "above idle" "J/job extra" "max C" | tee -a "$OUT"
     for cap in "${caps[@]}"; do
         echo "cooling down..." >&2
         cool_down $COOLDOWN
         set_cpu_cap "$cap"
-        read -r t mw temp < <(measure work)
-        energy=$(awk -v t="$t" -v p="$mw" 'BEGIN { printf "%d", t * p / 1000 }')
-        extra=$(awk -v t="$t" -v p="$mw" -v i="$idle_mw" 'BEGIN { printf "%d", t * (p - i) / 1000 }')
-        printf '%-10s %8s %9s %10s %10s %7s\n' $(( cap / 1000 )) "$t" "$mw" "$energy" "$extra" "$temp" | tee -a "$OUT"
+        read -r t mw temp < <(measure flat_out $BIG_CPUS $JOBS $CPU_SECONDS)
+        jobs_done=$(wc -l < "$WORK/done")
+        read -r rate per_job < <(awk -v n="$jobs_done" -v t="$t" -v p="$mw" -v i="$idle_mw" \
+            'BEGIN { r = n / t * 60; printf "%.1f %.1f\n", r, (r > 0 ? (p - i) / 1000 * 60 / r : 0) }')
+        printf '%-10s %9s %9s %10s %12s %7s\n' $(( cap / 1000 )) "$rate" "$mw" $(( mw - idle_mw )) "$per_job" "$temp" | tee -a "$OUT"
     done
     set_cpu_cap "$orig_cpu_max"
 fi
@@ -255,7 +246,7 @@ if want ec; then
         cool_down 60
         echo "$mode" | sudo tee "$profile_dir/profile" >/dev/null
         sleep 3
-        read -r _ mw temp < <(measure flat_out)
+        read -r _ mw temp < <(measure flat_out 0-$(( $(nproc) - 1 )) "$(nproc)" $EC_SECONDS)
         jobs_done=$(wc -l < "$WORK/done")
         # Fast-core clock: average over the first 20 s and the last 30 s, and
         # when it first stayed below 90% of the highest for 5 s.
@@ -275,7 +266,7 @@ if want gpu; then
     read -r -a gfreqs < "$gpu/available_frequencies"
     ghw_max=$(printf '%s\n' "${gfreqs[@]}" | sort -n | tail -1)
     read -r -a gcaps < <(pick_caps "$ghw_max" "${gfreqs[@]}")
-    echo -e "\n== gpu: GPU caps, glmark2 '$GPU_SCENE' off-screen for ${GPU_SECONDS} s" | tee -a "$OUT"
+    echo -e "\n== gpu: GPU caps, glmark2 '$GPU_SCENE' off-screen at $GPU_SIZE for ${GPU_SECONDS} s, power after ${SETTLE} s" | tee -a "$OUT"
     printf '%-10s %8s %9s %10s %12s %7s\n' "cap MHz" "fps" "avg mW" "above idle" "mJ/frame" "max C" | tee -a "$OUT"
     for cap in "${gcaps[@]}"; do
         echo "cooling down..." >&2
@@ -290,4 +281,4 @@ if want gpu; then
 fi
 
 echo
-echo "Wrote $OUT. 'above idle' is what the work itself cost."
+echo "Wrote $OUT. 'above idle' is what the work itself cost (settled power minus idle)."
