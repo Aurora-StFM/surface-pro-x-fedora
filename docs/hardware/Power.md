@@ -9,7 +9,7 @@ Performance pinned every core at its top clock. `surface-pro-x-support`
 
 | KDE setting | tuned profile | On the Surface Pro X |
 |---|---|---|
-| Power Save | `powersave` | fast cores (cpu4-7) capped at 1882 MHz, GPU capped at 315 MHz, EC in low-power mode |
+| Power Save | `powersave` | fast cores (cpu4-7) capped at 1536 MHz, GPU capped at 315 MHz, EC in low-power mode |
 | Balanced, on battery | `balanced-battery` | fast cores capped at 2362 MHz, EC balanced |
 | Balanced, on the charger | `balanced` | no caps, EC balanced |
 | Performance | `throughput-performance` | no caps, EC in performance mode, schedutil (clocks follow the load) |
@@ -36,6 +36,8 @@ load, power above idle:
 | 315 MHz | 78% | +3.1 W | 84% |
 | 256 MHz | 68% | +2.4 W | 72% |
 
+- Power Save caps the fast cores at 1536 MHz, between the 1882 and
+  1421 MHz rows: about half the top speed for under a third of the power.
 - The fast cores' top clocks cost the most: the step from 2362 to 2995 MHz
   adds 36% power for 11% more work. Balanced on battery drops them.
 - The EC's performance mode made no difference under 150 s of all cores

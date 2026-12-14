@@ -1,5 +1,5 @@
 Name:           surface-pro-x-support
-Version:        1.21
+Version:        1.22
 Release:        1
 Summary:        Fedora integration for the Microsoft Surface Pro X
 License:        MIT
@@ -160,6 +160,9 @@ if [ $1 -eq 0 ]; then
 fi
 
 %changelog
+* Mon Dec 14 2026 Surface Pro X Fedora kit <spx@localhost> - 1.22-1
+- Power Save: fast cores capped at 1536 MHz instead of 1882 MHz
+
 * Mon Dec 14 2026 Surface Pro X Fedora kit <spx@localhost> - 1.21-1
 - Power profiles: Surface versions of tuned's powersave (fast cores capped
   at 1882 MHz, GPU at 315 MHz), balanced-battery (fast cores at 2362 MHz)
