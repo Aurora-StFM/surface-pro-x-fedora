@@ -152,8 +152,11 @@ Type=simple
 ExecStartPre=/usr/sbin/modprobe fastrpc
 ExecStartPre=/bin/sh -c 'for r in /sys/class/remoteproc/*; do [ "\$(cat \$r/name)" = slpi ] && [ "\$(cat \$r/state)" != running ] && echo start > \$r/state; done; for i in \$(seq 1 40); do [ -e /dev/fastrpc-sdsp ] && exit 0; sleep 0.5; done; exit 1'
 ExecStart=/usr/local/bin/hexagonrpcd -f /dev/fastrpc-sdsp -d sdsp -s -R $ROOT
-# iio-sensor-proxy may have probed before the DSP had its configuration.
-ExecStartPost=/bin/sh -c 'sleep 8; systemctl --no-block restart iio-sensor-proxy.service'
+# iio-sensor-proxy may have probed before the DSP had its configuration, so
+# restart it 8 s later. A timer, not a sleep here: the unit counts as
+# starting until ExecStartPost finishes, and multi-user.target (and so the
+# end of boot) waited those 8 s for it.
+ExecStartPost=/usr/bin/systemd-run --quiet --no-block --on-active=8 /usr/bin/systemctl --no-block restart iio-sensor-proxy.service
 # hexagonrpcd logs every refused registry write (hundreds of lines per boot).
 StandardOutput=null
 StandardError=null
