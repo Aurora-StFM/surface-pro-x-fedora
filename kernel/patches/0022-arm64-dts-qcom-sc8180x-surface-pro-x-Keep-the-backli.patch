@@ -1,0 +1,47 @@
+From 000f4845d38a400d0372a5ffef8db5e60ba07446 Mon Sep 17 00:00:00 2001
+From: Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 16:35:15 +0100
+Subject: [PATCH] arm64: dts: qcom: sc8180x-surface-pro-x: Keep the backlight
+ on at the lowest level
+
+Without brightness-levels, pwm-backlight builds a CIE 1931 table that
+starts at 0 % duty, so level 1 of 4095 (the lowest level KWin sets for a
+built-in screen) is about 0.003 % duty and the screen is effectively off
+at 0 % brightness.
+
+Give the backlight its own perceptual table that starts at 1 % duty: 33
+points on the CIE 1931 lightness curve from 1 % to 100 % luminance,
+interpolated in 128 steps each (4097 levels). The lowest setting now
+keeps the screen dimly lit; level 0 still turns the backlight off.
+---
+ arch/arm64/boot/dts/qcom/sc8180x-surface-pro-x.dts | 14 ++++++++++++++
+ 1 file changed, 14 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/sc8180x-surface-pro-x.dts b/arch/arm64/boot/dts/qcom/sc8180x-surface-pro-x.dts
+index fe47a6709..1f1d1a0eb 100644
+--- a/arch/arm64/boot/dts/qcom/sc8180x-surface-pro-x.dts
++++ b/arch/arm64/boot/dts/qcom/sc8180x-surface-pro-x.dts
+@@ -34,6 +34,20 @@ backlight: backlight {
+ 		pwms = <&pmc8180c_lpg 4 5000000>;
+ 		enable-gpios = <&pmc8180e_gpios 1 GPIO_ACTIVE_HIGH>;
+ 
++		/*
++		 * Perceptual (CIE 1931) curve that starts at 1 % duty instead of
++		 * 0 %: user space's lowest setting (level 1) keeps the screen
++		 * dimly lit; level 0 still turns the backlight off.
++		 */
++		brightness-levels = <
++			655 906 1212 1582 2019 2531 3123 3800
++			4569 5435 6405 7483 8676 9989 11428 13000
++			14709 16562 18565 20722 23041 25527 28185 31021
++			34042 37253 40659 44268 48083 52112 56360 60832
++			65535>;
++		num-interpolated-steps = <128>;
++		default-brightness-level = <2048>;
++
+ 		pinctrl-names = "default";
+ 		pinctrl-0 = <&bl_pwm_default_state &bl_en_default_state>;
+ 	};
+-- 
+2.43.0
+

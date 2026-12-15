@@ -83,6 +83,10 @@ done
 %ghost %dir /boot/dtb-%{kver}
 
 %changelog
+* Tue Dec 15 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
+- Backlight: own brightness table that starts at 1 % instead of 0 %, so
+  the lowest brightness setting no longer turns the screen off (patch 0022)
+
 * Sun Dec 13 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
 - No headset detection: the codec's headset detection ran on the missing
   headphone jack and sent play/pause presses while the speakers were on,

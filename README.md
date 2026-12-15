@@ -42,6 +42,7 @@ Tested on an SQ1, last updated December 2026.
 |---|---|
 | Boot from USB and internal NVMe, GRUB with the device tree | Works |
 | Display and GPU acceleration, battery status, Type Cover keyboard and touchpad | Works |
+| Screen brightness | Works. With kernel-spx 6.18.3-22 or later the lowest setting keeps the screen dimly lit (1 % backlight) instead of turning it off |
 | WiFi | Works |
 | Touchscreen | Single-touch works out of the box. Multitouch and pen need [iptsd](https://github.com/linux-surface/iptsd): run `tools/setup-touch.sh` (testing). See [Touch and pen](docs/hardware/Touch-and-pen.md) |
 | Bluetooth | Works with `surface-pro-x-support` 1.7 or later, which gives the controller an address at boot (see [Troubleshooting](docs/Troubleshooting.md)) |
