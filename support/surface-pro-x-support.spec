@@ -1,5 +1,5 @@
 Name:           surface-pro-x-support
-Version:        1.22
+Version:        1.23
 Release:        1
 Summary:        Fedora integration for the Microsoft Surface Pro X
 License:        MIT
@@ -160,6 +160,12 @@ if [ $1 -eq 0 ]; then
 fi
 
 %changelog
+* Tue Dec 15 2026 Surface Pro X Fedora kit <spx@localhost> - 1.23-1
+- dracut: put the system cache driver (llcc-qcom) and the GPU firmware in
+  the initramfs, so the display driver takes over the screen during the
+  initramfs (about 10 s) instead of about 25 s into boot, and the boot
+  splash can show
+
 * Mon Dec 14 2026 Surface Pro X Fedora kit <spx@localhost> - 1.22-1
 - Power Save: fast cores capped at 1536 MHz instead of 1882 MHz
 

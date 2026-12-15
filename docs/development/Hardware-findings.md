@@ -273,3 +273,10 @@ All three sensors already have Linux drivers, and they're the same sensors other
 - Idle on battery with the screen at brightness 2662: about 5.5-6.1 W. 8 cores busy (`yes`): about 8.8 W.
 - The EC modes (platform profile low-power, balanced, performance) made no difference under 150 s of all 8 cores flat out: the same work (43-44 xz jobs), about 9.7 W, the fast cores at 2995 MHz throughout with no throttling, at most 49 C.
 
+
+## Boot time (15 Dec 2026)
+
+- Boot took about 55 s from power-on to the desktop: GRUB's 5 s menu, about 29 s of kernel, initramfs and system services, then the Plasma session.
+- In the initramfs and again in the main system, `systemd-udev-trigger` runs for about 7-8 s (in the initramfs it used 6.5 s of CPU over 7.9 s); the first drivers only load at its end. Cause not known yet.
+- The display driver (msm) only took over at about 24.5 s, right after `llcc-qcom` (the system cache driver, which the GPU part of msm needs) loaded from the main system: msm.ko was in the initramfs, llcc-qcom and the GPU firmware weren't. Until then the screen stayed on efifb, Plymouth had no DRM device and showed nothing, and after the handover the panel drifted grey ("vinegar" blotches) until the session drew. Support 1.23 adds llcc-qcom and the GPU firmware to the initramfs.
+- The msm fbdev console logs `fb0: sys_imageblit: framebuffer is not in virtual address space`.
