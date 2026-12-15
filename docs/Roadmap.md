@@ -119,6 +119,21 @@ working install is in [Handover](development/Handover.md).
      Qualcomm's downstream kernel (see the USB-C page).
      The DSP's legacy interface has one DisplayPort port, so only the
      bottom port gets audio; the top port would need a second DSP port
+- **Hardware video decoding.** Video is decoded in software on the CPU; the
+  GPU only scales and draws the frames, so its clock stays low during
+  playback. Decoding happens on a separate block (the video core at
+  0xaa00000, next to `videocc`), and in kernel 6.18 neither the `venus` nor
+  the newer `iris` driver supports the SC8180X or its sibling SM8150, and
+  `sc8180x.dtsi` has no node for it. That generation's core is Qualcomm's
+  first Iris design (HFI "gen 1"); upstream support for the next one (Iris2
+  on SM8350/SC8280XP) was still being reviewed in 2026, with playback bugs
+  reported on the ThinkPad X13s. So this means writing the platform support
+  (clocks, power domains, interconnects and register layout from
+  Qualcomm's downstream SM8150 sources) plus the device tree node, and
+  finding the right firmware: the `venus-5.2` files the firmware package
+  copies when present are SDM845's, not this chip's; the Surface's own video
+  firmware comes with its Windows drivers. Best started once Iris support
+  for SC8280XP is merged, building on it.
 - **Cameras** and **LTE**.
 
 ## Longer term
