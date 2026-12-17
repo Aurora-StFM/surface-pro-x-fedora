@@ -1,5 +1,5 @@
 Name:           surface-pro-x-support
-Version:        1.23
+Version:        1.24
 Release:        1
 Summary:        Fedora integration for the Microsoft Surface Pro X
 License:        MIT
@@ -101,10 +101,21 @@ mkdir -p %{buildroot}/usr/share/alsa/ucm2/conf.d/sdm845
 ln -s ../../Microsoft/SurfaceProX/SurfaceProX.conf %{buildroot}/usr/share/alsa/ucm2/conf.d/sdm845/sdm845.conf
 
 %post
-# Rebuild initramfs images so the dracut change applies to installed kernels.
-for k in /usr/lib/modules/*.spx.*; do
-    [ -d "$k" ] && dracut -f --kver "$(basename "$k")" >/dev/null 2>&1 || :
-done
+# Rebuild the initramfs of installed kernels only when our dracut settings
+# changed since the last rebuild. Each rebuild takes minutes on the Surface,
+# and most updates of this package don't touch the dracut settings. A new
+# kernel gets its own initramfs from kernel-install, with the current
+# settings, either way.
+conf=/usr/lib/dracut/dracut.conf.d/90-surface-pro-x.conf
+stamp=/var/lib/surface-pro-x/dracut-conf.sha256
+sum=$(sha256sum "$conf" 2>/dev/null | cut -d' ' -f1)
+if [ -n "$sum" ] && [ "$sum" != "$(cat "$stamp" 2>/dev/null)" ]; then
+    for k in /usr/lib/modules/*.spx.*; do
+        [ -d "$k" ] && dracut -f --kver "$(basename "$k")" >/dev/null 2>&1 || :
+    done
+    mkdir -p "$(dirname "$stamp")"
+    echo "$sum" > "$stamp"
+fi
 if [ $1 -eq 1 ]; then
     systemctl --no-reload preset rmtfs.service tqftpserv.service >/dev/null 2>&1 || :
 fi
@@ -157,9 +168,16 @@ systemctl try-restart tuned.service >/dev/null 2>&1 || :
 %postun
 if [ $1 -eq 0 ]; then
     systemctl try-restart tuned.service >/dev/null 2>&1 || :
+    # Without the package, the next install must rebuild the images again.
+    rm -f /var/lib/surface-pro-x/dracut-conf.sha256
 fi
 
 %changelog
+* Thu Dec 17 2026 Surface Pro X Fedora kit <spx@localhost> - 1.24-1
+- Rebuild the initramfs of installed kernels only when the dracut settings
+  changed (checksum in /var/lib/surface-pro-x), instead of on every update
+  of this package; each rebuild takes minutes on the Surface
+
 * Tue Dec 15 2026 Surface Pro X Fedora kit <spx@localhost> - 1.23-1
 - dracut: put the system cache driver (llcc-qcom) and the GPU firmware in
   the initramfs, so the display driver takes over the screen during the
