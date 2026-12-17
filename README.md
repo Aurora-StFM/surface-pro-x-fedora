@@ -116,3 +116,5 @@ The scripts, spec files and integration files are MIT licensed (see `LICENSE`). 
 ## Credits
 
 This kit mainly packages other people's work: Maximilian Luz (qzed) and the [linux-surface](https://github.com/linux-surface) contributors for the Surface Pro X kernel, device tree, firmware tooling and documentation, and the [linux-msm](https://github.com/linux-msm) project for rmtfs and tqftpserv. The firmware files belong to Microsoft and Qualcomm; build the firmware package only for a device you own.
+
+Several kernel fixes come from [Googlebook OS for the Surface Pro X](https://github.com/lhf1a/googlebookos_surface_pro_x) (lhf1a and contributors), an Android 17 port with its own 6.18 kernel. Its sleep (s2idle) fixes for the SC8180X are kernel patches 0023-0028 here; each patch names the patch it was taken from. Their kernel patches are GPL-2.0, like ours. See [Hardware findings](docs/development/Hardware-findings.md) for what each one does.
