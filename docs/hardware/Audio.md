@@ -1,7 +1,7 @@
 # Audio
 
 Speaker playback is experimental; see the [Roadmap](../Roadmap.md) for what's
-missing (microphones, starting the audio DSP at boot).
+missing (starting the audio DSP at boot).
 
 The patches in `kernel/patches/` add the audio hardware to the device tree, following the Lenovo Yoga C630, which has the same audio design:
 
@@ -12,6 +12,8 @@ The patches in `kernel/patches/` add the audio hardware to the device tree, foll
 The SMMU stream IDs come from the Surface's own Windows IORT table. [Hardware findings](../development/Hardware-findings.md) records where every value comes from and every test result.
 
 **What works:** the ADSP starts, SLIMbus comes up, the codec and both speaker amplifiers are detected, and the speakers play at normal volume.
+
+**Microphones** (kernel-spx 6.18.3-25 and `surface-pro-x-support` 1.25 or later, not yet confirmed on the device): the two built-in digital microphones sit on the codec's DMIC0 and DMIC1 inputs and are both powered from MIC BIAS1; Googlebook OS for the Surface Pro X found that by powering one bias supply at a time. Kernel patch 0031 adds the bias routes, and the audio profile's "Mic" device routes DMIC0/DMIC1 through decimators DEC0/DEC1 and SLIMbus TX0/TX1 to MultiMedia2 (PCM device 1), at +12 dB (DEC volume 96).
 
 **External displays:** audio over USB-C DisplayPort doesn't work yet: the audio DSP doesn't answer when asked to start its DisplayPort output, even with a display connected. Details on [USB-C and DisplayPort](../development/USB-C-and-DisplayPort.md).
 

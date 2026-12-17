@@ -1,0 +1,138 @@
+From c239d40acf77cab7eed4830e67ac21e4306cfd47 Mon Sep 17 00:00:00 2001
+From: Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 00:13:02 +0100
+Subject: [PATCH 33/33] media: venus: Add SC8180X (experimental, opt-in)
+
+Add platform data for the SC8180X video core, Qualcomm's first Iris
+design, which speaks the HFI 4xx messages with the 4xx register layout.
+It starts through TrustZone (PAS 9) with the Surface Pro X's own
+firmware.
+
+Nobody has started this core from Linux at EL1 yet, so the driver leaves
+it alone unless venus-core is loaded with sc8180x_experimental=1, and it
+logs the result of the firmware start and the load error code, which
+are the two things the first test needs to show.
+
+Frequencies are video_cc_iris_clk_src's, content-protection ranges are
+Googlebook OS for the Surface Pro X's (the same as SM8250's), and the
+bandwidth tables are SDM845's until measured.
+---
+ drivers/media/platform/qcom/venus/core.c     | 55 ++++++++++++++++++++
+ drivers/media/platform/qcom/venus/firmware.c |  7 ++-
+ 2 files changed, 61 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/media/platform/qcom/venus/core.c b/drivers/media/platform/qcom/venus/core.c
+index abf959b8f..dd2ee9fe8 100644
+--- a/drivers/media/platform/qcom/venus/core.c
++++ b/drivers/media/platform/qcom/venus/core.c
+@@ -374,6 +374,10 @@ static int venus_add_dynamic_nodes(struct venus_core *core)
+ static void venus_remove_dynamic_nodes(struct venus_core *core) {}
+ #endif
+ 
++static bool sc8180x_experimental;
++module_param(sc8180x_experimental, bool, 0444);
++MODULE_PARM_DESC(sc8180x_experimental, "Start the SC8180X video core (experimental)");
++
+ static int venus_probe(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+@@ -406,6 +410,12 @@ static int venus_probe(struct platform_device *pdev)
+ 	if (!core->res)
+ 		return -ENODEV;
+ 
++	if (of_device_is_compatible(dev->of_node, "qcom,sc8180x-venus") &&
++	    !sc8180x_experimental) {
++		dev_info(dev, "SC8180X support is experimental; load venus-core with sc8180x_experimental=1 to try it\n");
++		return -ENODEV;
++	}
++
+ 	mutex_init(&core->pm_lock);
+ 
+ 	core->pm_ops = venus_pm_get(core->res->hfi_version);
+@@ -899,6 +909,50 @@ static const struct venus_resources sdm845_res_v2 = {
+ 	.enc_nodename = "video-core1",
+ };
+ 
++static const struct freq_tbl sc8180x_freq_table[] = {
++	{ 0, 533000000 },
++	{ 0, 444000000 },
++	{ 0, 365000000 },
++	{ 0, 338000000 },
++	{ 0, 240000000 },
++};
++
++/*
++ * SC8180X (and SM8150) have Qualcomm's first Iris core. It speaks the HFI
++ * 4xx messages, like SDM845, with the 4xx register layout. Bandwidth
++ * tables are SDM845's until measured.
++ */
++static const struct venus_resources sc8180x_res = {
++	.freq_tbl = sc8180x_freq_table,
++	.freq_tbl_size = ARRAY_SIZE(sc8180x_freq_table),
++	.bw_tbl_enc = sdm845_bw_table_enc,
++	.bw_tbl_enc_size = ARRAY_SIZE(sdm845_bw_table_enc),
++	.bw_tbl_dec = sdm845_bw_table_dec,
++	.bw_tbl_dec_size = ARRAY_SIZE(sdm845_bw_table_dec),
++	.clks = {"core", "iface", "bus" },
++	.clks_num = 3,
++	.vcodec0_clks = { "vcodec0_core", "vcodec0_bus" },
++	.vcodec_clks_num = 2,
++	.vcodec_pmdomains = (const char *[]) { "venus", "vcodec0" },
++	.vcodec_pmdomains_num = 2,
++	.opp_pmdomain = (const char *[]) { "mmcx" },
++	.vcodec_num = 1,
++	.max_load = 2073600,	/* 4096x2160@60 */
++	.hfi_version = HFI_VERSION_4XX,
++	.vpu_version = VPU_VERSION_IRIS1,
++	.vmem_id = VIDC_RESOURCE_NONE,
++	.vmem_size = 0,
++	.vmem_addr = 0,
++	.dma_mask = 0xe0000000 - 1,
++	.cp_start = 0,
++	.cp_size = 0x25800000,
++	.cp_nonpixel_start = 0x1000000,
++	.cp_nonpixel_size = 0x24800000,
++	.fwname = "qcom/venus-5.2/venus.mbn",
++	.dec_nodename = "video-decoder",
++	.enc_nodename = "video-encoder",
++};
++
+ static const struct freq_tbl sc7180_freq_table[] = {
+ 	{  0, 500000000 },
+ 	{  0, 434000000 },
+@@ -1126,6 +1180,7 @@ static const struct of_device_id venus_dt_match[] = {
+ 	{ .compatible = "qcom,qcm2290-venus", .data = &qcm2290_res, },
+ 	{ .compatible = "qcom,sc7180-venus", .data = &sc7180_res, },
+ 	{ .compatible = "qcom,sc7280-venus", .data = &sc7280_res, },
++	{ .compatible = "qcom,sc8180x-venus", .data = &sc8180x_res, },
+ 	{ .compatible = "qcom,sdm660-venus", .data = &sdm660_res, },
+ 	{ .compatible = "qcom,sdm845-venus", .data = &sdm845_res, },
+ 	{ .compatible = "qcom,sdm845-venus-v2", .data = &sdm845_res_v2, },
+diff --git a/drivers/media/platform/qcom/venus/firmware.c b/drivers/media/platform/qcom/venus/firmware.c
+index af0ac40be..edb2089a5 100644
+--- a/drivers/media/platform/qcom/venus/firmware.c
++++ b/drivers/media/platform/qcom/venus/firmware.c
+@@ -237,7 +237,7 @@ int venus_boot(struct venus_core *core)
+ 
+ 	ret = venus_load_fw(core, fwpath, &mem_phys, &mem_size);
+ 	if (ret) {
+-		dev_err(dev, "fail to load video firmware\n");
++		dev_err(dev, "fail to load video firmware (%d)\n", ret);
+ 		return -EINVAL;
+ 	}
+ 
+@@ -249,6 +249,11 @@ int venus_boot(struct venus_core *core)
+ 	else
+ 		ret = venus_boot_no_tz(core, mem_phys, mem_size);
+ 
++	if (IS_IRIS1(core))
++		dev_info(dev, "firmware %s at %pa (%zu bytes): %s start returned %d\n",
++			 fwpath, &mem_phys, mem_size,
++			 core->use_tz ? "TrustZone" : "direct", ret);
++
+ 	if (ret)
+ 		return ret;
+ 
+-- 
+2.43.0
+

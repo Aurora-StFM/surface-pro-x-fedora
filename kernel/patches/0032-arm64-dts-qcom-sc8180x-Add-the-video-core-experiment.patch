@@ -1,0 +1,148 @@
+From e11a763c2466736fab24ae492e4579e92a6f26d5 Mon Sep 17 00:00:00 2001
+From: Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 00:12:29 +0100
+Subject: [PATCH 32/33] arm64: dts: qcom: sc8180x: Add the video core
+ (experimental)
+
+Describe the SC8180X video core (Qualcomm's first Iris design) at
+0xaa00000 and enable it on the Surface Pro X, with a 5 MiB firmware
+region at 0x8c000000 and the Surface's own video firmware
+(qcvss8180.mbn, which linux-surface ships as qcom/venus-5.2/venus.mbn).
+
+The node follows the Venus binding: core, AHB and AXI clocks for the
+control part, the MVS0 core and AXI0 clocks for the codec, the VENUS and
+VCODEC0 GDSCs, MMCX for the clock rate's performance level, and the
+frequencies of video_cc_iris_clk_src. The second codec power domain and
+clock (MVS1) drive the CVP block and are left out. Clocks, interconnect
+paths, stream IDs (0x2300, 0x2320, 0x2340, as Windows uses) and the
+interrupt (SPI 174) are from Googlebook OS for the Surface Pro X
+(github.com/lhf1a/googlebookos_surface_pro_x,
+scripts/build-sq2-hfi-overlay.py) and Qualcomm's SM8150 sources.
+
+There is no video-firmware child node, so the driver starts the core
+through TrustZone (PAS 9).
+---
+ .../boot/dts/qcom/sc8180x-surface-pro-x.dts   | 21 ++++++
+ arch/arm64/boot/dts/qcom/sc8180x.dtsi         | 67 +++++++++++++++++++
+ 2 files changed, 88 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/sc8180x-surface-pro-x.dts b/arch/arm64/boot/dts/qcom/sc8180x-surface-pro-x.dts
+index 80ea3044a..bd9e13eae 100644
+--- a/arch/arm64/boot/dts/qcom/sc8180x-surface-pro-x.dts
++++ b/arch/arm64/boot/dts/qcom/sc8180x-surface-pro-x.dts
+@@ -263,6 +263,15 @@ wlan_mem: memory@8bc00000 {
+ 			no-map;
+ 		};
+ 
++		/*
++		 * Video firmware. Windows reserves 0x500000 bytes for it with
++		 * no fixed address; this is in the free gap above WLAN.
++		 */
++		venus_mem: memory@8c000000 {
++			reg = <0x0 0x8c000000 0x0 0x500000>;
++			no-map;
++		};
++
+ 		mpss_mem: memory@8d800000 {
+ 			reg = <0x0 0x8d800000 0x0 0x9600000>;
+ 			no-map;
+@@ -1281,6 +1290,18 @@ &pcie2_phy {
+ };
+ 
+ 
++/*
++ * The video core, started through TrustZone (PAS 9) with the Surface's own
++ * firmware (qcvss8180.mbn, installed as qcom/venus-5.2/venus.mbn). Support
++ * is experimental: the driver leaves it alone unless loaded with
++ * venus_core.sc8180x_experimental=1.
++ */
++&venus {
++	memory-region = <&venus_mem>;
++	firmware-name = "qcom/venus-5.2/venus.mbn";
++	status = "okay";
++};
++
+ &remoteproc_adsp {
+ 	status = "okay";
+ 	memory-region = <&adsp_mem>;
+diff --git a/arch/arm64/boot/dts/qcom/sc8180x.dtsi b/arch/arm64/boot/dts/qcom/sc8180x.dtsi
+index 374fba9eb..a75cc95f2 100644
+--- a/arch/arm64/boot/dts/qcom/sc8180x.dtsi
++++ b/arch/arm64/boot/dts/qcom/sc8180x.dtsi
+@@ -3009,6 +3009,73 @@ usb_sec_dwc3_ss: endpoint {
+ 			};
+ 		};
+ 
++		venus: video-codec@aa00000 {
++			compatible = "qcom,sc8180x-venus";
++			reg = <0 0x0aa00000 0 0x100000>;
++			interrupts = <GIC_SPI 174 IRQ_TYPE_LEVEL_HIGH>;
++
++			power-domains = <&videocc VENUS_GDSC>,
++					<&videocc VCODEC0_GDSC>,
++					<&rpmhpd SC8180X_MMCX>;
++			power-domain-names = "venus",
++					     "vcodec0",
++					     "mmcx";
++			operating-points-v2 = <&venus_opp_table>;
++
++			clocks = <&videocc VIDEO_CC_MVSC_CORE_CLK>,
++				 <&videocc VIDEO_CC_IRIS_AHB_CLK>,
++				 <&gcc GCC_VIDEO_AXIC_CLK>,
++				 <&videocc VIDEO_CC_MVS0_CORE_CLK>,
++				 <&gcc GCC_VIDEO_AXI0_CLK>;
++			clock-names = "core",
++				      "iface",
++				      "bus",
++				      "vcodec0_core",
++				      "vcodec0_bus";
++
++			interconnects = <&mmss_noc MASTER_VIDEO_P0 QCOM_ICC_TAG_ALWAYS
++					 &mc_virt SLAVE_EBI_CH0 QCOM_ICC_TAG_ALWAYS>,
++					<&gem_noc MASTER_AMPSS_M0 QCOM_ICC_TAG_ALWAYS
++					 &config_noc SLAVE_VENUS_CFG QCOM_ICC_TAG_ALWAYS>;
++			interconnect-names = "video-mem",
++					     "cpu-cfg";
++
++			iommus = <&apps_smmu 0x2300 0x0>,
++				 <&apps_smmu 0x2320 0x0>,
++				 <&apps_smmu 0x2340 0x0>;
++
++			status = "disabled";
++
++			venus_opp_table: opp-table {
++				compatible = "operating-points-v2";
++
++				opp-240000000 {
++					opp-hz = /bits/ 64 <240000000>;
++					required-opps = <&rpmhpd_opp_svs>;
++				};
++
++				opp-338000000 {
++					opp-hz = /bits/ 64 <338000000>;
++					required-opps = <&rpmhpd_opp_svs_l1>;
++				};
++
++				opp-365000000 {
++					opp-hz = /bits/ 64 <365000000>;
++					required-opps = <&rpmhpd_opp_nom>;
++				};
++
++				opp-444000000 {
++					opp-hz = /bits/ 64 <444000000>;
++					required-opps = <&rpmhpd_opp_nom_l1>;
++				};
++
++				opp-533000000 {
++					opp-hz = /bits/ 64 <533000000>;
++					required-opps = <&rpmhpd_opp_turbo>;
++				};
++			};
++		};
++
+ 		videocc: clock-controller@ab00000 {
+ 			compatible = "qcom,sc8180x-videocc",
+ 				     "qcom,sm8150-videocc";
+-- 
+2.43.0
+

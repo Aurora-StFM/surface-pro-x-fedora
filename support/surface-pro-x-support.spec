@@ -1,5 +1,5 @@
 Name:           surface-pro-x-support
-Version:        1.24
+Version:        1.25
 Release:        1
 Summary:        Fedora integration for the Microsoft Surface Pro X
 License:        MIT
@@ -173,6 +173,10 @@ if [ $1 -eq 0 ]; then
 fi
 
 %changelog
+* Fri Dec 18 2026 Surface Pro X Fedora kit <spx@localhost> - 1.25-1
+- Audio profile: built-in microphones (DMIC0/DMIC1 through DEC0/DEC1 to
+  MultiMedia2); needs kernel-spx 6.18.3-25 or later for the mic bias
+
 * Thu Dec 17 2026 Surface Pro X Fedora kit <spx@localhost> - 1.24-1
 - Rebuild the initramfs of installed kernels only when the dracut settings
   changed (checksum in /var/lib/surface-pro-x), instead of on every update

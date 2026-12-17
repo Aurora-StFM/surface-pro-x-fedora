@@ -340,3 +340,12 @@ Research notes, Dec 2026. Nothing here is tested on our kernel yet.
   content-protection ranges cp 0..0x25800000 and non-pixel
   0x1000000 ++ 0x24800000 (the same as SM8250's).
 
+First test (kernel -25, patches 0032-0033): the device tree has the video
+core node and the firmware region, and venus has SC8180X data with
+`VPU_VERSION_IRIS1`, HFI 4xx and no `video-firmware` child (so TrustZone
+starts it). The driver does nothing unless `venus-core` is loaded with
+`sc8180x_experimental=1`, and then logs the firmware load error or the
+TrustZone start result (`... TrustZone start returned N`). HFI start-up
+after that may still fail on the Iris1 register differences; that's the
+next step.
+

@@ -73,7 +73,8 @@ working install is in [Handover](development/Handover.md).
     completion and enables the controller, and the second waits a second for
     a completion that doesn't come again.
   - start the audio DSP automatically at boot (deliberately on hold for now)
-  - microphones
+  - microphones: route and bias in kernel -25 and support 1.25, to be
+    confirmed on the device
   - the phantom headphone jack (the codec reports a plug; MBHC)
   - "Memory_map_regions failed" on the first stream after the DSP starts
   - pause/play spam to media players when PipeWire starts (low priority)
