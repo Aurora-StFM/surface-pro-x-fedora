@@ -302,3 +302,41 @@ Kernel -24 adds two more:
 
 Not taken yet: their UCSI fix (0015) doesn't apply to our tree; their Venus driver (Iris1) starts the video firmware without TrustZone, which needs EL2.
 
+## Video core (hardware decoding): starting it through TrustZone
+
+Research notes, Dec 2026. Nothing here is tested on our kernel yet.
+
+- **Firmware.** linux-surface's firmware repository ships the Surface's
+  video firmware twice: `qcom/msft/surface/pro-x-sq2/qcvss8180.mbn` and
+  `qcom/venus-5.2/venus.mbn` are the same file (1,159,200 bytes, SHA-256
+  `4e93d345…`). Googlebook OS pins exactly this file. (An earlier note here
+  said the `venus-5.2` copy was SDM845's; that was wrong.)
+- **The core.** SC8180X/SM8150 have Qualcomm's first Iris core ("Iris1",
+  VPU 5). It speaks the HFI 4xx messages that upstream Venus already has for
+  SDM845/SC7180, with a few register differences. Googlebook OS's Venus
+  adaptation (`probe/video/venus-iris1.h`, based on Qualcomm's SM8150
+  `msm-vidc` sources) lists them. Upstream Venus has a `VPU_VERSION_IRIS1`
+  value but no platform that uses it.
+- **Two ways to start it.** Upstream Venus starts the core either through
+  TrustZone's Peripheral Authentication Service (PAS id 9:
+  `qcom_mdt_load` → `qcom_scm_pas_auth_and_reset(9)` →
+  `qcom_scm_mem_protect_video_var`) or, on a few chips, by writing the
+  core's registers itself ("no-TZ"). Googlebook OS boots at EL2 and uses
+  no-TZ, with register writes copied from Windows' `QcSkExt8180`. At EL1,
+  Qualcomm's hypervisor doesn't let the kernel do that, so we need PAS 9.
+- **Why PAS 9 should work at EL1.** We already start the audio DSP, the
+  compute DSP and the modem through the same PAS service from EL1. Windows
+  starts the video core through PAS too. Googlebook OS's own driver keeps a
+  PAS 9 path. They found that `qcom_scm_pas_supported()` returns false on
+  the Surface for every peripheral, including the running DSPs, so that
+  check is no use here: only the real load/auth return values count.
+- **Memory.** Windows reserves 0x500000 bytes for the video firmware with no
+  fixed address. Googlebook OS uses 0x8c000000, inside the free gap
+  (0x8bd80000 ++ 0x1a80000) in our device tree's memory map.
+- **Resources** (from Googlebook OS): seven clocks (`axic`, `axi0`, `axi1`,
+  `ahb`, `core` at 200 MHz, `vcodec`, `cvp`), three power domains (`venus`,
+  `vcodec0`, `vcodec1`), four resets, three interconnect paths (`cpu-cfg`,
+  `video-mem`, `firmware-mem`), firmware stream ID 0x2342, and
+  content-protection ranges cp 0..0x25800000 and non-pixel
+  0x1000000 ++ 0x24800000 (the same as SM8250's).
+

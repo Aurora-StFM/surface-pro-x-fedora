@@ -133,10 +133,13 @@ working install is in [Handover](development/Handover.md).
   reported on the ThinkPad X13s. So this means writing the platform support
   (clocks, power domains, interconnects and register layout from
   Qualcomm's downstream SM8150 sources) plus the device tree node, and
-  finding the right firmware: the `venus-5.2` files the firmware package
-  copies when present are SDM845's, not this chip's; the Surface's own video
-  firmware comes with its Windows drivers. Best started once Iris support
-  for SC8280XP is merged, building on it.
+  the video firmware, which we already have: the `venus-5.2/venus.mbn` the
+  firmware package installs is byte for byte the Surface's own
+  `qcvss8180.mbn`, and the same file Googlebook OS runs. Googlebook OS has
+  working decoding on a Venus driver adapted to this core, but starts the
+  core without TrustZone, which needs EL2. The plan for us is TrustZone's
+  standard start (PAS 9) at EL1; see "Video core" in
+  [Hardware findings](development/Hardware-findings.md).
 - **Cameras** and **LTE**.
 
 ## Longer term
