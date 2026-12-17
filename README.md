@@ -32,7 +32,7 @@ integration files, on top of the official Fedora KDE aarch64 disk image.
 > [!NOTE]
 > **About the SQ1.** The device tree is labelled "SQ2", but the SQ1 and SQ2
 > use the same Qualcomm SC8180X platform. The kit has been tested on an SQ1,
-> booting from the internal NVMe next to Windows 11 Home.
+> booting from the internal NVMe.
 
 ## Status
 
