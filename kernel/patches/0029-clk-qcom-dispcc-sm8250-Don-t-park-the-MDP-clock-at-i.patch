@@ -1,0 +1,39 @@
+From bf86d109e1090450728e93ef8e4c70853c29b9dc Mon Sep 17 00:00:00 2001
+From: Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>
+Date: Thu, 17 Dec 2026 20:51:53 +0100
+Subject: [PATCH 29/30] clk: qcom: dispcc-sm8250: Don't park the MDP clock at
+ init
+
+On the Surface Pro X, the UEFI firmware leaves the eDP panel scanning out
+from disp_cc_mdss_mdp_clk_src. clk_rcg2_shared_ops parks that clock on a
+safe source when the clock controller registers, which cuts the scanout
+the firmware set up before msm takes over the display: the panel is left
+without a picture until msm's first modeset.
+
+Use clk_rcg2_shared_no_init_park_ops, which skips only the park at
+registration and keeps the normal runtime and suspend behaviour (as
+other Qualcomm clock controllers already do for boot-time scanout).
+
+Taken from Googlebook OS for the Surface Pro X
+(github.com/lhf1a/googlebookos_surface_pro_x,
+patches/spx-portable-boot/0008).
+---
+ drivers/clk/qcom/dispcc-sm8250.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/clk/qcom/dispcc-sm8250.c b/drivers/clk/qcom/dispcc-sm8250.c
+index 8f433e1e7..23b79031b 100644
+--- a/drivers/clk/qcom/dispcc-sm8250.c
++++ b/drivers/clk/qcom/dispcc-sm8250.c
+@@ -565,7 +565,7 @@ static struct clk_rcg2 disp_cc_mdss_mdp_clk_src = {
+ 		.parent_data = disp_cc_parent_data_5,
+ 		.num_parents = ARRAY_SIZE(disp_cc_parent_data_5),
+ 		.flags = CLK_SET_RATE_PARENT,
+-		.ops = &clk_rcg2_shared_ops,
++		.ops = &clk_rcg2_shared_no_init_park_ops,
+ 	},
+ };
+ 
+-- 
+2.43.0
+

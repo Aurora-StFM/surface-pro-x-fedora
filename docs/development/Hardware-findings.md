@@ -295,5 +295,10 @@ All three sensors already have Linux drivers, and they're the same sensors other
 - 0027 (0003): FastRPC invokes wait freezably, so hexagonrpcd isn't woken with -ERESTARTSYS and its invoke replayed after resume.
 - 0028 (0007): timerfd's resume work on `system_freezable_wq`, so brief s2idle wakeups don't abort the suspend through EPOLLWAKEUP.
 
+Kernel -24 adds two more:
+
+- 0029 (0008): dispcc's MDP clock isn't parked when the clock controller registers (`clk_rcg2_shared_no_init_park_ops`), so the firmware's scanout keeps running until msm's first modeset instead of the panel going without a picture at the handover.
+- 0030 (0017): `opp-peak-kBps` for each GPU OPP. The GPU had its `gfx-mem` interconnect path but voted no DDR bandwidth at any frequency, because the OPP core only takes the path when the OPPs list bandwidth.
+
 Not taken yet: their UCSI fix (0015) doesn't apply to our tree; their Venus driver (Iris1) starts the video firmware without TrustZone, which needs EL2.
 

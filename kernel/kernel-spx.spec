@@ -84,6 +84,12 @@ done
 
 %changelog
 * Thu Dec 17 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
+- Two more fixes from Googlebook OS for the Surface Pro X: don't park the
+  display clock when the clock controller registers, so the firmware's
+  picture stays until msm takes over (patch 0029), and DDR bandwidth votes
+  for each GPU frequency (patch 0030)
+
+* Thu Dec 17 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
 - Sleep fixes from Googlebook OS for the Surface Pro X
   (github.com/lhf1a/googlebookos_surface_pro_x): keep the MM0 bus vote
   alive (AOSS deadlock in s2idle), runtime PM for GCC's CX domain, no

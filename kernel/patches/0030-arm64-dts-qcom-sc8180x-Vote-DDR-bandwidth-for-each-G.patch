@@ -1,0 +1,73 @@
+From 3ac2b74f15a7fc6e6dd8f655cf33c01d9fb22e5c Mon Sep 17 00:00:00 2001
+From: Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>
+Date: Thu, 17 Dec 2026 20:51:54 +0100
+Subject: [PATCH 30/30] arm64: dts: qcom: sc8180x: Vote DDR bandwidth for each
+ GPU frequency
+
+The GPU node already has its gfx-mem interconnect path, and the a6xx GMU
+code sets the OPP on every frequency change (and clears it when the GPU
+idles or suspends), but without opp-peak-kBps the OPP core never takes
+the path, so the GPU votes no memory bandwidth at any load and relies on
+whatever the CPUs happen to vote.
+
+Add opp-peak-kBps to each GPU OPP, using the SC8180X's DDR levels that
+the CPU OPP tables in this file already use (1804000 to 8368000 kB/s).
+
+Taken from Googlebook OS for the Surface Pro X
+(github.com/lhf1a/googlebookos_surface_pro_x,
+patches/spx-portable-boot/0017).
+---
+ arch/arm64/boot/dts/qcom/sc8180x.dtsi | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/sc8180x.dtsi b/arch/arm64/boot/dts/qcom/sc8180x.dtsi
+index a32f59d4b..374fba9eb 100644
+--- a/arch/arm64/boot/dts/qcom/sc8180x.dtsi
++++ b/arch/arm64/boot/dts/qcom/sc8180x.dtsi
+@@ -2288,36 +2288,43 @@ gpu_opp_table: opp-table {
+ 				opp-514000000 {
+ 					opp-hz = /bits/ 64 <514000000>;
+ 					opp-level = <RPMH_REGULATOR_LEVEL_TURBO_L1>;
++					opp-peak-kBps = <8368000>;
+ 				};
+ 
+ 				opp-500000000 {
+ 					opp-hz = /bits/ 64 <500000000>;
+ 					opp-level = <RPMH_REGULATOR_LEVEL_TURBO>;
++					opp-peak-kBps = <7216000>;
+ 				};
+ 
+ 				opp-461000000 {
+ 					opp-hz = /bits/ 64 <461000000>;
+ 					opp-level = <RPMH_REGULATOR_LEVEL_NOM_L1>;
++					opp-peak-kBps = <6220000>;
+ 				};
+ 
+ 				opp-405000000 {
+ 					opp-hz = /bits/ 64 <405000000>;
+ 					opp-level = <RPMH_REGULATOR_LEVEL_NOM>;
++					opp-peak-kBps = <4068000>;
+ 				};
+ 
+ 				opp-315000000 {
+ 					opp-hz = /bits/ 64 <315000000>;
+ 					opp-level = <RPMH_REGULATOR_LEVEL_SVS_L1>;
++					opp-peak-kBps = <3072000>;
+ 				};
+ 
+ 				opp-256000000 {
+ 					opp-hz = /bits/ 64 <256000000>;
+ 					opp-level = <RPMH_REGULATOR_LEVEL_SVS>;
++					opp-peak-kBps = <2188000>;
+ 				};
+ 
+ 				opp-177000000 {
+ 					opp-hz = /bits/ 64 <177000000>;
+ 					opp-level = <RPMH_REGULATOR_LEVEL_LOW_SVS>;
++					opp-peak-kBps = <1804000>;
+ 				};
+ 			};
+ 		};
+-- 
+2.43.0
+
