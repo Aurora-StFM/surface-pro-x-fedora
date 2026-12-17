@@ -56,6 +56,7 @@ Tested on an SQ1, last updated December 2026.
 | Proximity | Not working yet |
 | Cameras, LTE | Not working yet. See [Hardware findings](docs/development/Hardware-findings.md) |
 | GTK 4 apps (GNOME apps, Flatpaks) | Can draw with corrupted, displaced tiles (GTK's Vulkan renderer, turnip on the Adreno 680). Lambda Manager's Kit controls has a switch for all Flatpak apps; per app: `GSK_RENDERER=ngl <app>` or `TU_DEBUG=sysmem`. See [Hardware findings](docs/development/Hardware-findings.md). |
+| GPU monitoring | Plasma's System Monitor and btop only know PCI graphics cards, so they show no GPU. Lambda Manager 0.7 or later (built with `libksysguard-devel`) adds a plugin that shows the Adreno GPU's usage, clock and temperature in System Monitor and the sensor widgets; its Performance page shows the GPU load too. btop still shows none. |
 | Known issue | The screen sometimes stays black after boot (display handover). Hold the power button to restart. |
 
 ## Getting started
