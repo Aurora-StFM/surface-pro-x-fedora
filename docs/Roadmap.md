@@ -30,7 +30,10 @@ working install is in [Handover](development/Handover.md).
   so the same system boots from USB and from the internal drive. After
   installing to the internal drive, a host-only initramfs would be several
   times smaller. (The other half of the problem, all device trees being
-  copied to `/boot`, is fixed in support 1.15.)
+  copied to `/boot`, is fixed in support 1.15.) Support 1.26 leaves out the
+  AMD and NVIDIA graphics drivers and their firmware, which were over
+  100 MB of the image and most likely most of its 15-minute build time on
+  the Surface; to be measured.
 
 ## Kit: steps that are still manual
 

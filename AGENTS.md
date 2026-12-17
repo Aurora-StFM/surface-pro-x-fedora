@@ -108,7 +108,11 @@ or see the hardware. So:
   (`hostonly="no"`, so the system boots from USB and NVMe), and Fedora's
   `kernel-install` copies every device tree the kernel builds (79 MB) to
   `/boot/dtb-<version>`. Support 1.15 trims the device trees; dnf still needs
-  room for one more kernel than it keeps while installing.
+  room for one more kernel than it keeps while installing. In the generic
+  initramfs, dracut packed every graphics driver with its firmware (amdgpu,
+  radeon, nouveau with NVIDIA's GSP files: over 100 MB); support 1.26 omits
+  them. Building one image took about 15 minutes on the Surface, and support
+  updates rebuild images only when the dracut settings change (1.24).
 - **systemd-sleep freezes `user.slice` before running system-sleep hooks.**
   Anything that has to stop user processes (PipeWire) before sleep must be a
   service ordered before `sleep.target`, not a hook.

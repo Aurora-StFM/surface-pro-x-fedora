@@ -5,7 +5,8 @@
 # Run by surface-pro-x-audio-sleep.service (pulled in by sleep.target):
 #   surface-pro-x-audio-sleep stop      before sleep: stop audio, stop the ADSP
 #   surface-pro-x-audio-sleep start     after resume: restart both
-# "restore" (same as start) can also be run by hand.
+# "restore" (same as start) can also be run by hand, and "off" stops the ADSP
+# and brings PipeWire back without it, as after boot.
 #
 # This must run BEFORE systemd-sleep, not as a system-sleep hook: systemd-sleep
 # freezes user.slice before it runs hooks, so PipeWire can't be stopped and keeps
@@ -130,7 +131,23 @@ restore() {
     log "audio restored"
 }
 
+# Turn audio off as it is after boot: ADSP stopped, PipeWire running (with no
+# sound card, so it shows a dummy output). Used by Lambda Manager's "Stop".
+off() {
+    ( stop_audio )   # a subshell: stop_audio exits early when there's nothing to do
+    rm -f "$STATE"   # so the next resume doesn't start the ADSP again
+    if [ -e "$STATE.alsa-state" ]; then
+        rm -f "$STATE.alsa-state"
+        systemctl start --no-block alsa-state.service 2>/dev/null || :
+    fi
+    user_audio start
+    log "audio off"
+}
+
 case "$1" in
+    off)
+        off
+        ;;
     stop)
         stop_audio
         ;;

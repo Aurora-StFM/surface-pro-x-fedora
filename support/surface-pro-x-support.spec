@@ -1,5 +1,5 @@
 Name:           surface-pro-x-support
-Version:        1.25
+Version:        1.26
 Release:        1
 Summary:        Fedora integration for the Microsoft Surface Pro X
 License:        MIT
@@ -173,6 +173,13 @@ if [ $1 -eq 0 ]; then
 fi
 
 %changelog
+* Fri Dec 18 2026 Surface Pro X Fedora kit <spx@localhost> - 1.26-1
+- dracut: leave out the amdgpu, radeon and nouveau drivers and their
+  firmware (over 100 MB of the 168 MB initramfs, and likely most of its build
+  time), and network/SAN storage modules; rebuilds every initramfs once
+- surface-pro-x-audio-sleep: "off" stops the audio DSP and brings
+  PipeWire back without it (for Lambda Manager's Stop button)
+
 * Fri Dec 18 2026 Surface Pro X Fedora kit <spx@localhost> - 1.25-1
 - Audio profile: built-in microphones (DMIC0/DMIC1 through DEC0/DEC1 to
   MultiMedia2); needs kernel-spx 6.18.3-25 or later for the mic bias

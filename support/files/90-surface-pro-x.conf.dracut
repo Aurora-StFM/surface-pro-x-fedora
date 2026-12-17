@@ -20,3 +20,12 @@ add_drivers+=" surface_aggregator surface_aggregator_registry surface_aggregator
 add_drivers+=" llcc-qcom "
 install_optional_items+=" /usr/lib/firmware/updates/qcom/a680_sqe.fw /usr/lib/firmware/updates/qcom/a680_gmu.bin /usr/lib/firmware/qcom/msft/surface/pro-x-sq2/qcdxkmsuc8180.mbn "
 install_optional_items+=" /usr/lib/firmware/updates/qcom/a680_sqe.fw.xz /usr/lib/firmware/updates/qcom/a680_gmu.bin.xz /usr/lib/firmware/qcom/msft/surface/pro-x-sq2/qcdxkmsuc8180.mbn.xz "
+# Size: with hostonly="no", dracut's drm module packs every graphics driver
+# the kernel has, with its firmware. For amdgpu, radeon and nouveau that was
+# over 100 MB of the 168 MB image (nouveau alone brings NVIDIA's GSP
+# firmware), and copying and compressing it is likely most of the 15 minutes a
+# build takes on the Surface. None of them can run here: the Surface's GPU
+# is msm, and USB-C displays go through msm too. Network and SAN storage
+# can't hold the root file system of this install either.
+omit_drivers+=" amdgpu radeon nouveau "
+omit_dracutmodules+=" nfs cifs iscsi nbd fcoe fcoe-uefi nvmf multipath "
