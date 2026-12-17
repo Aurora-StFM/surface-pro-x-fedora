@@ -280,3 +280,20 @@ All three sensors already have Linux drivers, and they're the same sensors other
 - In the initramfs and again in the main system, `systemd-udev-trigger` runs for about 7-8 s (in the initramfs it used 6.5 s of CPU over 7.9 s); the first drivers only load at its end. Cause not known yet.
 - The display driver (msm) only took over at about 24.5 s, right after `llcc-qcom` (the system cache driver, which the GPU part of msm needs) loaded from the main system: msm.ko was in the initramfs, llcc-qcom and the GPU firmware weren't. Until then the screen stayed on efifb, Plymouth had no DRM device and showed nothing, and after the handover the panel drifted grey ("vinegar" blotches) until the session drew. Support 1.23 adds llcc-qcom and the GPU firmware to the initramfs.
 - The msm fbdev console logs `fb0: sys_imageblit: framebuffer is not in virtual address space`.
+
+## Sleep fixes from Googlebook OS (17 Dec 2026)
+
+[Googlebook OS for the Surface Pro X](https://github.com/lhf1a/googlebookos_surface_pro_x)
+(Android 17 on a 6.18 kernel, booted at EL2) documents its s2idle fixes in
+`docs/SUSPEND.md`. Kernel -23 carries the ones that apply to us unchanged
+(their patch numbers in brackets):
+
+- 0023 (0013): keep the MM0 BCM vote alive; the AOSS can deadlock when display and video withdraw their bus votes in s2idle. A candidate for our long-sleep hang.
+- 0024 (0014): `use_rpm` for gcc-sc8180x, so CX stays on while GCC is active.
+- 0025 (0019): `skip_retention_level` for MMCX; cmd-db's minimum for MMCX is LOW_SVS (0x40), and powering a GDSC back on at RETENTION left the display subsystem in a runtime PM error state.
+- 0026 (0016): SPMI interrupt through the PDC (pin 1 = GIC SPI 481, the same line), so PMIC interrupts such as the power button can wake from s2idle.
+- 0027 (0003): FastRPC invokes wait freezably, so hexagonrpcd isn't woken with -ERESTARTSYS and its invoke replayed after resume.
+- 0028 (0007): timerfd's resume work on `system_freezable_wq`, so brief s2idle wakeups don't abort the suspend through EPOLLWAKEUP.
+
+Not taken yet: their UCSI fix (0015) doesn't apply to our tree; their Venus driver (Iris1) starts the video firmware without TrustZone, which needs EL2.
+

@@ -1,0 +1,41 @@
+From 3cc39141f4e85ea01c0e5826a960fa2bba2c5fb2 Mon Sep 17 00:00:00 2001
+From: Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>
+Date: Thu, 17 Dec 2026 20:17:15 +0100
+Subject: [PATCH 27/28] misc: fastrpc: Let suspend freeze a waiting invoke
+
+The sensor DSP's daemon (hexagonrpcd) waits in a FastRPC invoke. An
+interruptible wait is woken by the freezer with -ERESTARTSYS, and the
+invoke is sent again after resume, so the DSP sees it twice. Wait with
+TASK_INTERRUPTIBLE | TASK_FREEZABLE instead, so suspend freezes the task
+in place; real signals still interrupt it.
+
+Taken from Googlebook OS for the Surface Pro X
+(github.com/lhf1a/googlebookos_surface_pro_x,
+patches/spx-portable-boot/0003).
+---
+ drivers/misc/fastrpc.c | 9 ++++++++-
+ 1 file changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/misc/fastrpc.c b/drivers/misc/fastrpc.c
+index ee652ef01..9783c13c5 100644
+--- a/drivers/misc/fastrpc.c
++++ b/drivers/misc/fastrpc.c
+@@ -1202,7 +1202,14 @@ static int fastrpc_internal_invoke(struct fastrpc_user *fl,  u32 kernel,
+ 		if (!wait_for_completion_timeout(&ctx->work, 10 * HZ))
+ 			err = -ETIMEDOUT;
+ 	} else {
+-		err = wait_for_completion_interruptible(&ctx->work);
++		/*
++		 * Use TASK_FREEZABLE so system suspend (s2idle) freezes waiting
++		 * FastRPC reverse-RPC daemons (e.g. SLPI sensor_process listener)
++		 * in place instead of waking them with -ERESTARTSYS and replaying
++		 * a duplicate invoke on thaw. Real signals still interrupt normally.
++		 */
++		err = wait_for_completion_state(&ctx->work,
++						TASK_INTERRUPTIBLE | TASK_FREEZABLE);
+ 	}
+ 
+ 	if (err)
+-- 
+2.43.0
+

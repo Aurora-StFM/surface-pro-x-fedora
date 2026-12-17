@@ -1,0 +1,33 @@
+From 8ec0e4f1cbc4fdcb476c53491281ac1aac5bb052 Mon Sep 17 00:00:00 2001
+From: Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>
+Date: Thu, 17 Dec 2026 20:17:13 +0100
+Subject: [PATCH 23/28] interconnect: qcom: sc8180x: Keep the MM0 BCM vote
+ alive
+
+When display and video drop their votes during s2idle, the MM0 bus
+clock manager vote goes away with them, and on the SC8180X the power
+controller (AOSS) can deadlock on the change; the system then never
+wakes. Keep MM0 alive like the other BCMs the hardware needs.
+
+Taken from Googlebook OS for the Surface Pro X
+(github.com/lhf1a/googlebookos_surface_pro_x,
+patches/spx-portable-boot/0013), where it is part of the s2idle fixes.
+---
+ drivers/interconnect/qcom/sc8180x.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/interconnect/qcom/sc8180x.c b/drivers/interconnect/qcom/sc8180x.c
+index f9d07d6f6..0a835732e 100644
+--- a/drivers/interconnect/qcom/sc8180x.c
++++ b/drivers/interconnect/qcom/sc8180x.c
+@@ -1366,6 +1366,7 @@ static struct qcom_icc_bcm bcm_sh0 = {
+ 
+ static struct qcom_icc_bcm bcm_mm0 = {
+ 	.name = "MM0",
++	.keepalive = true,
+ 	.num_nodes = 1,
+ 	.nodes = { &slv_qns_mem_noc_hf }
+ };
+-- 
+2.43.0
+

@@ -1,0 +1,47 @@
+From 1ca3609701ba77abeb1bdca95a2ad5bcb96f87be Mon Sep 17 00:00:00 2001
+From: Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>
+Date: Thu, 17 Dec 2026 20:17:14 +0100
+Subject: [PATCH 25/28] pmdomain: qcom: rpmhpd: Skip the retention level for
+ MMCX
+
+On SC8180X, cmd-db defines mmcx.lvl as RETENTION (0x10), LOW_SVS (0x40),
+... with mmcx.mol = LOW_SVS, and the display, video and camera clock
+controllers need at least LOW_SVS. When every MMCX consumer is runtime
+suspended at once (as in s2idle), MMCX powers off, and the next GDSC
+power-on asks for RETENTION, below the minimum: the GDSCs then time out
+("status stuck at 'off'") and the display subsystem is left in a runtime
+PM error state.
+
+Set skip_retention_level on mmcx and mmcx_ao (like mxc), so the enable
+level is LOW_SVS while MMCX can still power off completely when idle.
+
+Taken from Googlebook OS for the Surface Pro X
+(github.com/lhf1a/googlebookos_surface_pro_x,
+patches/spx-portable-boot/0019).
+---
+ drivers/pmdomain/qcom/rpmhpd.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/drivers/pmdomain/qcom/rpmhpd.c b/drivers/pmdomain/qcom/rpmhpd.c
+index 4faa8a256..fdda0ed56 100644
+--- a/drivers/pmdomain/qcom/rpmhpd.c
++++ b/drivers/pmdomain/qcom/rpmhpd.c
+@@ -127,6 +127,7 @@ static struct rpmhpd mmcx = {
+ 	.pd = { .name = "mmcx", },
+ 	.peer = &mmcx_ao,
+ 	.res_name = "mmcx.lvl",
++	.skip_retention_level = true,
+ };
+ 
+ static struct rpmhpd mmcx_ao = {
+@@ -134,6 +135,7 @@ static struct rpmhpd mmcx_ao = {
+ 	.active_only = true,
+ 	.peer = &mmcx,
+ 	.res_name = "mmcx.lvl",
++	.skip_retention_level = true,
+ };
+ 
+ static struct rpmhpd mmcx_ao_w_cx_parent;
+-- 
+2.43.0
+

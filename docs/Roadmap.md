@@ -86,7 +86,10 @@ working install is in [Handover](development/Handover.md).
   --no-zygote`, then a launcher and menu entry.
 - **Vesktop glitches** (only `--disable-gpu-compositing` helps, too slow), and
   report the turnip GMEM corruption to Mesa.
-- **Long sleeps hang.** After hours asleep the Surface doesn't wake (black
+- **Long sleeps hang:** kernel -23 adds six s2idle fixes from Googlebook OS
+  for the Surface Pro X (patches 0023-0028, see Hardware findings); to be
+  tested overnight with `tools/sleep-log.sh` installed. Earlier notes:
+  After hours asleep the Surface doesn't wake (black
   screen, Type Cover unpowered, only holding the power button helps); short
   sleeps work. It happened before kernel -16 too. The journal stops at
   `PM: suspend entry`, so `tools/sleep-log.sh` logs each sleep and wake-up

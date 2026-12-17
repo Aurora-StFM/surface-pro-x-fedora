@@ -83,6 +83,14 @@ done
 %ghost %dir /boot/dtb-%{kver}
 
 %changelog
+* Thu Dec 17 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
+- Sleep fixes from Googlebook OS for the Surface Pro X
+  (github.com/lhf1a/googlebookos_surface_pro_x): keep the MM0 bus vote
+  alive (AOSS deadlock in s2idle), runtime PM for GCC's CX domain, no
+  retention level for MMCX, SPMI interrupt through the PDC so the power
+  button can wake, freezable FastRPC waits and timerfd resume work
+  (patches 0023-0028)
+
 * Tue Dec 15 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
 - Backlight: own brightness table that starts at 1 % instead of 0 %, so
   the lowest brightness setting no longer turns the screen off (patch 0022)

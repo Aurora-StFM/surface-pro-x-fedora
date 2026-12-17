@@ -1,0 +1,34 @@
+From bf26f7b13ed2f8aea334696c51e3bb8a25303286 Mon Sep 17 00:00:00 2001
+From: Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>
+Date: Thu, 17 Dec 2026 20:17:15 +0100
+Subject: [PATCH 26/28] arm64: dts: qcom: sc8180x: Route the SPMI interrupt
+ through the PDC
+
+The SPMI arbiter's interrupt went straight to the GIC, which is off
+during deep idle, so PMIC interrupts (the power button among them)
+couldn't wake the system from s2idle. Route it through the PDC (pin 1),
+the wake-up capable interrupt controller.
+
+Taken from Googlebook OS for the Surface Pro X
+(github.com/lhf1a/googlebookos_surface_pro_x,
+patches/spx-portable-boot/0016).
+---
+ arch/arm64/boot/dts/qcom/sc8180x.dtsi | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sc8180x.dtsi b/arch/arm64/boot/dts/qcom/sc8180x.dtsi
+index 229272de5..a32f59d4b 100644
+--- a/arch/arm64/boot/dts/qcom/sc8180x.dtsi
++++ b/arch/arm64/boot/dts/qcom/sc8180x.dtsi
+@@ -3661,7 +3661,7 @@ spmi_bus: spmi@c440000 {
+ 			      <0x0 0x0c40a000 0x0 0x0026000>;
+ 			reg-names = "core", "chnls", "obsrvr", "intr", "cnfg";
+ 			interrupt-names = "periph_irq";
+-			interrupts = <GIC_SPI 481 IRQ_TYPE_LEVEL_HIGH>;
++			interrupts-extended = <&pdc 1 IRQ_TYPE_LEVEL_HIGH>;
+ 			qcom,ee = <0>;
+ 			qcom,channel = <0>;
+ 			#address-cells = <2>;
+-- 
+2.43.0
+

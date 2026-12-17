@@ -1,0 +1,32 @@
+From d93c3df4d05bd0ce4615aad26d5c3c5b4b769a3a Mon Sep 17 00:00:00 2001
+From: Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>
+Date: Thu, 17 Dec 2026 20:17:14 +0100
+Subject: [PATCH 24/28] clk: qcom: gcc-sc8180x: Use runtime PM for the CX power
+ domain
+
+Set use_rpm so the clock controller holds its CX power domain through
+runtime PM while it is active, instead of the domain being powered down
+under it during suspend.
+
+Taken from Googlebook OS for the Surface Pro X
+(github.com/lhf1a/googlebookos_surface_pro_x,
+patches/spx-portable-boot/0014).
+---
+ drivers/clk/qcom/gcc-sc8180x.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/clk/qcom/gcc-sc8180x.c b/drivers/clk/qcom/gcc-sc8180x.c
+index e3c3f34e0..1309f0855 100644
+--- a/drivers/clk/qcom/gcc-sc8180x.c
++++ b/drivers/clk/qcom/gcc-sc8180x.c
+@@ -4613,6 +4613,7 @@ static const struct qcom_cc_desc gcc_sc8180x_desc = {
+ 	.num_resets = ARRAY_SIZE(gcc_sc8180x_resets),
+ 	.gdscs = gcc_sc8180x_gdscs,
+ 	.num_gdscs = ARRAY_SIZE(gcc_sc8180x_gdscs),
++	.use_rpm = true,
+ };
+ 
+ static const struct of_device_id gcc_sc8180x_match_table[] = {
+-- 
+2.43.0
+
