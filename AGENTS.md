@@ -111,8 +111,14 @@ or see the hardware. So:
   room for one more kernel than it keeps while installing. In the generic
   initramfs, dracut packed every graphics driver with its firmware (amdgpu,
   radeon, nouveau with NVIDIA's GSP files: over 100 MB); support 1.26 omits
-  them. Building one image took about 15 minutes on the Surface, and support
+  them. Building one image took 11-15 minutes on the Surface, and support
   updates rebuild images only when the dracut settings change (1.24).
+  Profiling (`tools/dracut-profile.sh`) found the real cost: dracut-install
+  looks up `ld-linux-aarch64.so.1` by name in `/lib64` and `/usr/lib64`
+  first, and on a miss opens every library there to compare sonames, about
+  500 times per image (6.5 minutes). On aarch64 the loader lives in
+  `/usr/lib`; support 1.27 adds a `/usr/lib64` link to it, plus zstd level 3
+  and no FIPS modules. An atomic image needs the same link.
 - **systemd-sleep freezes `user.slice` before running system-sleep hooks.**
   Anything that has to stop user processes (PipeWire) before sleep must be a
   service ordered before `sleep.target`, not a hook.

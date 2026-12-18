@@ -29,3 +29,12 @@ install_optional_items+=" /usr/lib/firmware/updates/qcom/a680_sqe.fw.xz /usr/lib
 # can't hold the root file system of this install either.
 omit_drivers+=" amdgpu radeon nouveau "
 omit_dracutmodules+=" nfs cifs iscsi nbd fcoe fcoe-uefi nvmf multipath "
+
+# Speed (support 1.27). Profiled on the Surface: one image took about
+# 11 minutes. Besides the loader lookup fixed in this package's %post (6.5 of
+# those minutes), dracut compressed at zstd level 15 (2.3 minutes on this
+# CPU) and included FIPS mode support (1 minute), which only matters when
+# booting with fips=1. Level 3 makes the image somewhat larger, which /boot
+# has room for since 1.26 made the images four times smaller.
+compress="zstd -3 -q -T0"
+omit_dracutmodules+=" fips fips-crypto-policies "

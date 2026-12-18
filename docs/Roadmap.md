@@ -32,8 +32,12 @@ working install is in [Handover](development/Handover.md).
   times smaller. (The other half of the problem, all device trees being
   copied to `/boot`, is fixed in support 1.15.) Support 1.26 leaves out the
   AMD and NVIDIA graphics drivers and their firmware, which were over
-  100 MB of the image and most likely most of its 15-minute build time on
-  the Surface; to be measured.
+  100 MB of the image (now 41 MB), but the build time barely changed.
+  Profiling found the cause: dracut's helper searches `/lib64` and
+  `/usr/lib64` for the dynamic loader, which lives in `/usr/lib` on 64-bit
+  Arm, and opens every library there on each miss (6.5 of the 11 minutes).
+  Support 1.27 adds a link to the loader in `/usr/lib64`, compresses with
+  zstd level 3 and drops the FIPS modules. Worth reporting to dracut.
 
 ## Kit: steps that are still manual
 

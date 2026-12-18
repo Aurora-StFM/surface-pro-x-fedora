@@ -1,5 +1,5 @@
 Name:           surface-pro-x-support
-Version:        1.26
+Version:        1.27
 Release:        1
 Summary:        Fedora integration for the Microsoft Surface Pro X
 License:        MIT
@@ -101,6 +101,17 @@ mkdir -p %{buildroot}/usr/share/alsa/ucm2/conf.d/sdm845
 ln -s ../../Microsoft/SurfaceProX/SurfaceProX.conf %{buildroot}/usr/share/alsa/ucm2/conf.d/sdm845/sdm845.conf
 
 %post
+# dracut's helper looks up the dynamic loader (ld-linux-aarch64.so.1, which
+# every program needs) by name in /lib64 and /usr/lib64 before /usr/lib, where
+# it lives on 64-bit Arm. When a name isn't there, it opens every library in
+# the directory to compare sonames: about 0.85 s per directory on the Surface,
+# for each of the ~500 times it resolves the loader, 6.5 minutes per image.
+# A link with the loader's name in /usr/lib64 makes the first lookup succeed.
+# (On x86_64 the loader is in /lib64, so this doesn't happen there.)
+if [ ! -e /usr/lib64/ld-linux-aarch64.so.1 ] && [ -e /usr/lib/ld-linux-aarch64.so.1 ]; then
+    ln -s ../lib/ld-linux-aarch64.so.1 /usr/lib64/ld-linux-aarch64.so.1 || :
+fi
+
 # Rebuild the initramfs of installed kernels only when our dracut settings
 # changed since the last rebuild. Each rebuild takes minutes on the Surface,
 # and most updates of this package don't touch the dracut settings. A new
@@ -168,11 +179,22 @@ systemctl try-restart tuned.service >/dev/null 2>&1 || :
 %postun
 if [ $1 -eq 0 ]; then
     systemctl try-restart tuned.service >/dev/null 2>&1 || :
+    # The loader link from %post, if it's still ours.
+    if [ "$(readlink /usr/lib64/ld-linux-aarch64.so.1 2>/dev/null)" = "../lib/ld-linux-aarch64.so.1" ]; then
+        rm -f /usr/lib64/ld-linux-aarch64.so.1
+    fi
     # Without the package, the next install must rebuild the images again.
     rm -f /var/lib/surface-pro-x/dracut-conf.sha256
 fi
 
 %changelog
+* Fri Dec 18 2026 Surface Pro X Fedora kit <spx@localhost> - 1.27-1
+- Initramfs builds: link /usr/lib64/ld-linux-aarch64.so.1 to the loader in
+  /usr/lib, so dracut-install finds it by name instead of opening every
+  library in /lib64 and /usr/lib64 about 500 times per image (6.5 of the
+  11 minutes one image took); zstd level 3 instead of 15; leave out the
+  FIPS dracut modules. Rebuilds every initramfs once
+
 * Fri Dec 18 2026 Surface Pro X Fedora kit <spx@localhost> - 1.26-1
 - dracut: leave out the amdgpu, radeon and nouveau drivers and their
   firmware (over 100 MB of the 168 MB initramfs, and likely most of its build
