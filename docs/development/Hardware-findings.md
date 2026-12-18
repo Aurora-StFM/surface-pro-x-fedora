@@ -349,3 +349,14 @@ TrustZone start result (`... TrustZone start returned N`). HFI start-up
 after that may still fail on the Iris1 register differences; that's the
 next step.
 
+**Result on kernel -26 (Dec 18):** TrustZone started the core:
+`firmware qcom/venus-5.2/venus.mbn at 0x8c000000 (5242880 bytes):
+TrustZone start returned 0`. The firmware answered HFI core init and sent
+its version (in a format venus doesn't parse). The driver then timed out
+waiting for the core to report idle before power collapse
+(`wait for cpu and video core idle fail (-110)`), and probe failed.
+Qualcomm's SM8150 driver does three extra register writes on this core
+(VPU5 ops: interrupt mask, DSP queue registers, CPU clock gating); kernel
+-27 (patch 0034) adds them, and keeps the core powered rather than failing
+if it still doesn't idle, so decoding can be tried.
+

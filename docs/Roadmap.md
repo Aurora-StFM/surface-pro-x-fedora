@@ -145,8 +145,8 @@ working install is in [Handover](development/Handover.md).
   firmware package installs is byte for byte the Surface's own
   `qcvss8180.mbn`, and the same file Googlebook OS runs. Googlebook OS has
   working decoding on a Venus driver adapted to this core, but starts the
-  core without TrustZone, which needs EL2. The plan for us is TrustZone's
-  standard start (PAS 9) at EL1; see "Video core" in
+  core without TrustZone, which needs EL2. TrustZone's standard start (PAS 9)
+  works at EL1 (kernel -26); next is the driver bring-up; see "Video core" in
   [Hardware findings](development/Hardware-findings.md).
 - **Cameras** and **LTE**.
 

@@ -1,0 +1,147 @@
+From 4b901e8069beabce40981da331f9121aee7ed0ed Mon Sep 17 00:00:00 2001
+From: Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 23:19:24 +0100
+Subject: [PATCH] media: venus: Iris1 register setup from Qualcomm's VPU5 code
+
+The first SC8180X test started the core through TrustZone (PAS 9) and
+the firmware answered HFI core init, but the driver then timed out
+waiting for the core to report idle before power collapse, and probe
+failed with -ETIMEDOUT.
+
+Qualcomm's SM8150 video driver (msm/vidc venus_hfi.c, VPU5 ops) does
+three things on this core that the 4xx path doesn't:
+- unmask only the watchdog and CPU interrupts (read-modify-write);
+- point the DSP queue table and UC region registers (VMIMSG,
+  VMIMSGAG0/1) at the CPU queues when there's no CVP domain;
+- clear WRAPPER_CPU_CGC_DIS and WRAPPER_CPU_CLOCK_CONFIG after the core
+  clocks are enabled.
+Do the same for VPU_VERSION_IRIS1.
+
+If the core still doesn't report idle, print the CPU and control status
+registers, return -EBUSY so runtime PM stays usable, and keep the core
+powered instead of failing probe (as Googlebook OS for the Surface Pro X
+does at runtime), so decoding can be tried. Print the firmware version
+string when it can't be parsed.
+---
+ drivers/media/platform/qcom/venus/core.c      |  9 +++++++-
+ drivers/media/platform/qcom/venus/hfi_msgs.c  |  2 +-
+ drivers/media/platform/qcom/venus/hfi_venus.c | 23 +++++++++++++++++--
+ .../media/platform/qcom/venus/hfi_venus_io.h  |  3 +++
+ .../media/platform/qcom/venus/pm_helpers.c    |  6 +++++
+ 5 files changed, 39 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/media/platform/qcom/venus/core.c b/drivers/media/platform/qcom/venus/core.c
+index dd2ee9fe8..282ec5411 100644
+--- a/drivers/media/platform/qcom/venus/core.c
++++ b/drivers/media/platform/qcom/venus/core.c
+@@ -508,7 +508,14 @@ static int venus_probe(struct platform_device *pdev)
+ 	ret = pm_runtime_put_sync(dev);
+ 	if (ret) {
+ 		pm_runtime_get_noresume(dev);
+-		goto err_of_depopulate;
++		/*
++		 * Experimental Iris1: if the firmware doesn't report idle, keep
++		 * the core powered (no power collapse) rather than fail, so
++		 * decoding can still be tried. This costs power while idle.
++		 */
++		if (!IS_IRIS1(core) || ret != -EBUSY)
++			goto err_of_depopulate;
++		dev_warn(dev, "Iris1: core didn't report idle; keeping it powered\n");
+ 	}
+ 
+ 	venus_dbgfs_init(core);
+diff --git a/drivers/media/platform/qcom/venus/hfi_msgs.c b/drivers/media/platform/qcom/venus/hfi_msgs.c
+index 47b99d5b5..d7119778a 100644
+--- a/drivers/media/platform/qcom/venus/hfi_msgs.c
++++ b/drivers/media/platform/qcom/venus/hfi_msgs.c
+@@ -321,7 +321,7 @@ sys_get_prop_image_version(struct venus_core *core,
+ 	if (ret)
+ 		goto done;
+ 
+-	dev_err(dev, VDBGL "error reading F/W version\n");
++	dev_err(dev, VDBGL "error reading F/W version: %.*s\n", req_bytes, img_ver);
+ 	return;
+ 
+ done:
+diff --git a/drivers/media/platform/qcom/venus/hfi_venus.c b/drivers/media/platform/qcom/venus/hfi_venus.c
+index d3da35f67..5eed70a22 100644
+--- a/drivers/media/platform/qcom/venus/hfi_venus.c
++++ b/drivers/media/platform/qcom/venus/hfi_venus.c
+@@ -477,6 +477,11 @@ static int venus_boot_core(struct venus_hfi_device *hdev)
+ 		mask_val = readl(wrapper_base + WRAPPER_INTR_MASK);
+ 		mask_val &= ~(WRAPPER_INTR_MASK_A2HWD_BASK_V6 |
+ 			      WRAPPER_INTR_MASK_A2HCPU_MASK);
++	} else if (IS_IRIS1(hdev->core)) {
++		/* As Qualcomm's VPU5 code: unmask only watchdog and CPU. */
++		mask_val = readl(wrapper_base + WRAPPER_INTR_MASK);
++		mask_val &= ~(WRAPPER_INTR_MASK_A2HWD_BASK |
++			      WRAPPER_INTR_MASK_A2HCPU_MASK);
+ 	} else {
+ 		mask_val = WRAPPER_INTR_MASK_A2HVCODEC_MASK;
+ 	}
+@@ -549,6 +554,17 @@ static int venus_run(struct venus_hfi_device *hdev)
+ 	if (hdev->sfr.da)
+ 		writel(hdev->sfr.da, cpu_cs_base + SFR_ADDR);
+ 
++	if (IS_IRIS1(hdev->core)) {
++		/*
++		 * Iris1 also has a DSP (CVP) interface. Without a CVP domain,
++		 * Qualcomm's VPU5 code points its queue table and UC region at
++		 * the CPU queues.
++		 */
++		writel(hdev->ifaceq_table.da, cpu_cs_base + CPU_CS_VMIMSG);
++		writel(hdev->ifaceq_table.da, cpu_cs_base + CPU_CS_VMIMSGAG0);
++		writel(SHARED_QSIZE, cpu_cs_base + CPU_CS_VMIMSGAG1);
++	}
++
+ 	ret = venus_boot_core(hdev);
+ 	if (ret) {
+ 		dev_err(dev, "failed to reset venus core\n");
+@@ -1615,8 +1631,11 @@ static int venus_suspend_3xx(struct venus_core *core)
+ 	ret = readx_poll_timeout(venus_cpu_and_video_core_idle, hdev, val, val,
+ 				 1500, 100 * 1500);
+ 	if (ret) {
+-		dev_err(dev, "wait for cpu and video core idle fail (%d)\n", ret);
+-		return ret;
++		dev_err(dev, "wait for cpu and video core idle fail (%d): cpu status %#x, ctrl status %#x\n",
++			ret, readl(hdev->core->wrapper_base + WRAPPER_CPU_STATUS),
++			readl(cpu_cs_base + CPU_CS_SCIACMDARG0));
++		/* -EBUSY keeps runtime PM usable: the core just stays powered. */
++		return IS_IRIS1(hdev->core) ? -EBUSY : ret;
+ 	}
+ 
+ 	ret = venus_prepare_power_collapse(hdev, false);
+diff --git a/drivers/media/platform/qcom/venus/hfi_venus_io.h b/drivers/media/platform/qcom/venus/hfi_venus_io.h
+index f2c3064c4..2f3a1263a 100644
+--- a/drivers/media/platform/qcom/venus/hfi_venus_io.h
++++ b/drivers/media/platform/qcom/venus/hfi_venus_io.h
+@@ -32,6 +32,9 @@
+ #define VIDC_CTRL_INIT_CTRL_SHIFT		0
+ 
+ /* HFI control status */
++#define CPU_CS_VMIMSG				0x34
++#define CPU_CS_VMIMSGAG0			0x38
++#define CPU_CS_VMIMSGAG1			0x3c
+ #define CPU_CS_SCIACMDARG0			0x4c
+ #define CPU_CS_SCIACMDARG0_MASK			0xff
+ #define CPU_CS_SCIACMDARG0_SHIFT		0x0
+diff --git a/drivers/media/platform/qcom/venus/pm_helpers.c b/drivers/media/platform/qcom/venus/pm_helpers.c
+index f0269524a..5939adac7 100644
+--- a/drivers/media/platform/qcom/venus/pm_helpers.c
++++ b/drivers/media/platform/qcom/venus/pm_helpers.c
+@@ -1045,6 +1045,12 @@ static int core_power_v4(struct venus_core *core, int on)
+ 		ret = core_clks_enable(core);
+ 		if (ret < 0 && pmctrl)
+ 			pm_runtime_put_sync(pmctrl);
++
++		/* Qualcomm's VPU5 code turns on the ARM9 clock gating here. */
++		if (!ret && IS_IRIS1(core)) {
++			writel(0, core->wrapper_base + WRAPPER_CPU_CGC_DIS);
++			writel(0, core->wrapper_base + WRAPPER_CPU_CLOCK_CONFIG);
++		}
+ 	} else {
+ 		/* Drop the performance state vote */
+ 		if (core->opp_pmdomain)
+-- 
+2.43.0
+

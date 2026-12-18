@@ -84,6 +84,12 @@ done
 
 %changelog
 * Fri Dec 18 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
+- Video core: TrustZone now starts it (tested on -26). Patch 0034 adds
+  Iris1's register setup from Qualcomm's SM8150 driver (interrupt mask,
+  DSP queue registers, CPU clock gating), and keeps the core powered
+  instead of failing if it doesn't report idle
+
+* Fri Dec 18 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
 - Build the video clock controller driver (CONFIG_SM_VIDEOCC_8150), which
   the video core needs for its clocks and power domains; without it
   venus-core's probe waited silently
