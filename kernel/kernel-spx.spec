@@ -84,6 +84,11 @@ done
 
 %changelog
 * Fri Dec 18 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
+- Build the video clock controller driver (CONFIG_SM_VIDEOCC_8150), which
+  the video core needs for its clocks and power domains; without it
+  venus-core's probe waited silently
+
+* Fri Dec 18 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
 - Built-in microphones get their bias supply (patch 0031)
 - Experimental video core support: device-tree node with a firmware
   region at 0x8c000000 (patch 0032) and SC8180X data for the venus
