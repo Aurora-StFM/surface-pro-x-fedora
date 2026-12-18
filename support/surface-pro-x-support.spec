@@ -1,5 +1,5 @@
 Name:           surface-pro-x-support
-Version:        1.27
+Version:        1.28
 Release:        1
 Summary:        Fedora integration for the Microsoft Surface Pro X
 License:        MIT
@@ -188,6 +188,10 @@ if [ $1 -eq 0 ]; then
 fi
 
 %changelog
+* Fri Dec 18 2026 Surface Pro X Fedora kit <spx@localhost> - 1.28-1
+- surface-pro-x-install: a drive without Windows (Fedora on the whole
+  drive) is a normal case now, so say that instead of warning
+
 * Fri Dec 18 2026 Surface Pro X Fedora kit <spx@localhost> - 1.27-1
 - Initramfs builds: link /usr/lib64/ld-linux-aarch64.so.1 to the loader in
   /usr/lib, so dracut-install finds it by name instead of opening every

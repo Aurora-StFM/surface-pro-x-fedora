@@ -1,7 +1,8 @@
 # Fedora KDE for the Surface Pro X
 
 An unofficial kit that builds Fedora KDE Plasma for the Microsoft Surface
-Pro X (SQ1/SQ2) and installs it next to Windows.
+Pro X (SQ1/SQ2) and installs it next to Windows (dual boot) or on its own,
+using the whole drive.
 
 It reuses the work of the
 [linux-surface Surface Pro X project](https://github.com/linux-surface/surface-pro-x):
@@ -67,7 +68,7 @@ which is generated from [`docs/`](docs/Home.md) in this repository.
 1. **[Build](docs/Building.md)** the packages and the USB image on a Fedora PC
    (or [on Windows with WSL](docs/Building-on-Windows.md)). About 50 GB of
    disk space and a 16 GB USB drive.
-2. **[Install](docs/Installation.md)** next to Windows: prepare Windows, boot
+2. **[Install](docs/Installation.md)** next to Windows or on the whole drive: prepare Windows, boot
    from USB, run the installer.
 3. **[Set up the hardware](docs/hardware/README.md)** that needs more than the
    base install: touch and pen, sensors, audio.
@@ -96,7 +97,7 @@ AGENTS.md                 guidance for AI coding agents and contributors (CLAUDE
 The details and priorities are in the [Roadmap](docs/Roadmap.md).
 
 - [x] Boot, display and GPU, WiFi, Bluetooth, battery, Type Cover
-- [x] Dual-boot installer next to Windows
+- [x] Installer: next to Windows (dual boot) or on the whole drive
 - [x] Touch and pen (iptsd), lid switch
 - [x] Speakers, sleep with audio running
 - [x] Screen rotation (accelerometer)

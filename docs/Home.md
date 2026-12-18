@@ -1,7 +1,7 @@
 # Fedora KDE for the Surface Pro X
 
 An unofficial kit that builds Fedora KDE Plasma for the Microsoft Surface
-Pro X (SQ1/SQ2) and installs it next to Windows. It packages the
+Pro X (SQ1/SQ2) and installs it next to Windows (dual boot) or on its own. It packages the
 [linux-surface](https://github.com/linux-surface/surface-pro-x) kernel,
 firmware and kernel arguments the Fedora way, as signed RPMs installed into
 the official Fedora KDE aarch64 disk image.

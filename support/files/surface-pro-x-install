@@ -1,6 +1,7 @@
 #!/usr/bin/bash
 # Copy the running Fedora system (booted from USB) into free space on the
-# Surface Pro X's internal drive, next to Windows.
+# Surface Pro X's internal drive, next to Windows. On a drive with an empty
+# partition table (no Windows), it uses the whole drive.
 #
 # Usage: sudo surface-pro-x-install [--disk /dev/nvme0n1] [--yes]
 #
@@ -201,7 +202,8 @@ menuentry 'Windows Boot Manager' --class windows --class os {
 }
 EOF
 else
-    echo "warning: Windows EFI partition not found; use the UEFI boot menu to start Windows" >&2
+    echo "No Windows found on $DISK, so the GRUB menu gets no Windows entry."
+    echo "(If Windows is on another drive, start it from the Surface boot menu: hold Volume Down at power-on.)"
 fi
 grub2-editenv "$TGT/boot/grub2/grubenv" unset menu_auto_hide 2>/dev/null || true
 # systemd-repart grows the image's root partition to fill the USB drive on

@@ -1,7 +1,7 @@
 # Installation
 
-How to install Fedora on the Surface Pro X next to Windows, from the USB drive
-made in [Building](Building.md). Afterwards, set up touch and the sensors:
+How to install Fedora on the Surface Pro X next to Windows (dual boot), or on
+its own on the whole drive, from the USB drive made in [Building](Building.md). Afterwards, set up touch and the sensors:
 see [Hardware](hardware/README.md).
 
 ## Step 1: Prepare Windows on the Surface
@@ -52,6 +52,23 @@ The installer does the following:
 When it finishes, remove the USB drive and reboot. GRUB lets you choose Fedora or Windows. You can also hold Volume Down at power-on and pick from the Surface boot menu.
 
 If `efibootmgr` fails, the script prints the `bcfg` command to add the entry from a UEFI shell, as described on the [linux-surface wiki](https://github.com/linux-surface/surface-pro-x/wiki/Basic-Setup#manual-uefi-boot-entry).
+
+### Fedora only, without Windows
+
+To use the whole drive for Fedora, give it an empty partition table from the
+USB system before running the installer. **This erases everything on the
+drive, Windows and its recovery partition included**; to get Windows back
+later, use Microsoft's recovery image for the Surface Pro X. Of Step 1, only
+the backup and turning off Secure Boot apply.
+
+```bash
+lsblk -d -o NAME,SIZE,MODEL                         # the internal drive is nvme0n1; the USB drive is sda
+echo 'label: gpt' | sudo sfdisk --wipe always /dev/nvme0n1
+sudo surface-pro-x-install --disk /dev/nvme0n1
+```
+
+The installer then fills the whole drive, and GRUB starts Fedora with no
+Windows entry.
 
 ## Removing Fedora
 
