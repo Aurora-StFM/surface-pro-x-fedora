@@ -1,0 +1,155 @@
+From c19ec1327fcd7abf9ac8b086f694684ea3f141e0 Mon Sep 17 00:00:00 2001
+From: Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 23:50:21 +0100
+Subject: [PATCH] media: venus: Keep Iris1's CVP block powered with the core
+
+With TrustZone starting the SC8180X video core, the firmware answers
+HFI core init but then never goes idle (CPU status 0x0: no WFI; control
+status 0x1: init only), and later session init commands time out.
+
+Qualcomm's SM8150 video node (sm8150-vidc.dtsi) powers all three video
+GDSCs together (MVSC "iris-ctl", MVS0 "vcodec", MVS1 "cvp") and enables
+all six clocks, CVP's MVS1 core and AXI1 included, whenever the core is
+on. We only powered MVSC and MVS0. Add MVS1's GDSC (vcodec1) and clocks
+to the node, and on Iris1 turn them on and off with the core's own
+power domain and clocks. VIDC_CLKS_NUM_MAX grows from 4 to 6 for the two
+extra core clocks.
+---
+ arch/arm64/boot/dts/qcom/sc8180x.dtsi         | 10 ++++++--
+ drivers/media/platform/qcom/venus/core.c      | 13 +++++++----
+ drivers/media/platform/qcom/venus/core.h      |  2 +-
+ .../media/platform/qcom/venus/pm_helpers.c    | 23 +++++++++++++++++--
+ 4 files changed, 39 insertions(+), 9 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sc8180x.dtsi b/arch/arm64/boot/dts/qcom/sc8180x.dtsi
+index a75cc95f2..83e692ffe 100644
+--- a/arch/arm64/boot/dts/qcom/sc8180x.dtsi
++++ b/arch/arm64/boot/dts/qcom/sc8180x.dtsi
+@@ -3016,9 +3016,11 @@ venus: video-codec@aa00000 {
+ 
+ 			power-domains = <&videocc VENUS_GDSC>,
+ 					<&videocc VCODEC0_GDSC>,
++					<&videocc VCODEC1_GDSC>,
+ 					<&rpmhpd SC8180X_MMCX>;
+ 			power-domain-names = "venus",
+ 					     "vcodec0",
++					     "vcodec1",
+ 					     "mmcx";
+ 			operating-points-v2 = <&venus_opp_table>;
+ 
+@@ -3026,12 +3028,16 @@ venus: video-codec@aa00000 {
+ 				 <&videocc VIDEO_CC_IRIS_AHB_CLK>,
+ 				 <&gcc GCC_VIDEO_AXIC_CLK>,
+ 				 <&videocc VIDEO_CC_MVS0_CORE_CLK>,
+-				 <&gcc GCC_VIDEO_AXI0_CLK>;
++				 <&gcc GCC_VIDEO_AXI0_CLK>,
++				 <&videocc VIDEO_CC_MVS1_CORE_CLK>,
++				 <&gcc GCC_VIDEO_AXI1_CLK>;
+ 			clock-names = "core",
+ 				      "iface",
+ 				      "bus",
+ 				      "vcodec0_core",
+-				      "vcodec0_bus";
++				      "vcodec0_bus",
++				      "cvp",
++				      "cvp_bus";
+ 
+ 			interconnects = <&mmss_noc MASTER_VIDEO_P0 QCOM_ICC_TAG_ALWAYS
+ 					 &mc_virt SLAVE_EBI_CH0 QCOM_ICC_TAG_ALWAYS>,
+diff --git a/drivers/media/platform/qcom/venus/core.c b/drivers/media/platform/qcom/venus/core.c
+index 282ec5411..745b4ce38 100644
+--- a/drivers/media/platform/qcom/venus/core.c
++++ b/drivers/media/platform/qcom/venus/core.c
+@@ -936,12 +936,17 @@ static const struct venus_resources sc8180x_res = {
+ 	.bw_tbl_enc_size = ARRAY_SIZE(sdm845_bw_table_enc),
+ 	.bw_tbl_dec = sdm845_bw_table_dec,
+ 	.bw_tbl_dec_size = ARRAY_SIZE(sdm845_bw_table_dec),
+-	.clks = {"core", "iface", "bus" },
+-	.clks_num = 3,
++	/*
++	 * Qualcomm's SM8150 driver keeps the CVP block (MVS1) powered and
++	 * clocked whenever the core is on, so its clocks are core clocks
++	 * here and its power domain (vcodec1) follows the core's.
++	 */
++	.clks = {"core", "iface", "bus", "cvp", "cvp_bus" },
++	.clks_num = 5,
+ 	.vcodec0_clks = { "vcodec0_core", "vcodec0_bus" },
+ 	.vcodec_clks_num = 2,
+-	.vcodec_pmdomains = (const char *[]) { "venus", "vcodec0" },
+-	.vcodec_pmdomains_num = 2,
++	.vcodec_pmdomains = (const char *[]) { "venus", "vcodec0", "vcodec1" },
++	.vcodec_pmdomains_num = 3,
+ 	.opp_pmdomain = (const char *[]) { "mmcx" },
+ 	.vcodec_num = 1,
+ 	.max_load = 2073600,	/* 4096x2160@60 */
+diff --git a/drivers/media/platform/qcom/venus/core.h b/drivers/media/platform/qcom/venus/core.h
+index 7506f5d0f..4621356ad 100644
+--- a/drivers/media/platform/qcom/venus/core.h
++++ b/drivers/media/platform/qcom/venus/core.h
+@@ -23,7 +23,7 @@
+ #define VDBGH	"VenusHigh: "
+ #define VDBGFW	"VenusFW  : "
+ 
+-#define VIDC_CLKS_NUM_MAX		4
++#define VIDC_CLKS_NUM_MAX		6
+ #define VIDC_VCODEC_CLKS_NUM_MAX	2
+ #define VIDC_RESETS_NUM_MAX		2
+ #define VIDC_MAX_HIER_CODING_LAYER 6
+diff --git a/drivers/media/platform/qcom/venus/pm_helpers.c b/drivers/media/platform/qcom/venus/pm_helpers.c
+index 5939adac7..a378cf7f4 100644
+--- a/drivers/media/platform/qcom/venus/pm_helpers.c
++++ b/drivers/media/platform/qcom/venus/pm_helpers.c
+@@ -1025,6 +1025,10 @@ static int core_power_v4(struct venus_core *core, int on)
+ 	struct device *dev = core->dev;
+ 	struct device *pmctrl = core->pmdomains ?
+ 			core->pmdomains->pd_devs[0] : NULL;
++	/* Iris1: the CVP power domain (vcodec1) is on whenever the core is. */
++	struct device *cvp = IS_IRIS1(core) && core->pmdomains &&
++			core->pmdomains->num_pds > 2 ?
++			core->pmdomains->pd_devs[2] : NULL;
+ 	int ret = 0;
+ 
+ 	if (on == POWER_ON) {
+@@ -1035,6 +1039,15 @@ static int core_power_v4(struct venus_core *core, int on)
+ 			}
+ 		}
+ 
++		if (cvp) {
++			ret = pm_runtime_resume_and_get(cvp);
++			if (ret < 0) {
++				if (pmctrl)
++					pm_runtime_put_sync(pmctrl);
++				return ret;
++			}
++		}
++
+ 		ret = core_resets_reset(core);
+ 		if (ret) {
+ 			if (pmctrl)
+@@ -1043,8 +1056,12 @@ static int core_power_v4(struct venus_core *core, int on)
+ 		}
+ 
+ 		ret = core_clks_enable(core);
+-		if (ret < 0 && pmctrl)
+-			pm_runtime_put_sync(pmctrl);
++		if (ret < 0) {
++			if (cvp)
++				pm_runtime_put_sync(cvp);
++			if (pmctrl)
++				pm_runtime_put_sync(pmctrl);
++		}
+ 
+ 		/* Qualcomm's VPU5 code turns on the ARM9 clock gating here. */
+ 		if (!ret && IS_IRIS1(core)) {
+@@ -1060,6 +1077,8 @@ static int core_power_v4(struct venus_core *core, int on)
+ 
+ 		ret = core_resets_reset(core);
+ 
++		if (cvp)
++			pm_runtime_put_sync(cvp);
+ 		if (pmctrl)
+ 			pm_runtime_put_sync(pmctrl);
+ 	}
+-- 
+2.43.0
+

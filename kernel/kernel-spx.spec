@@ -84,6 +84,11 @@ done
 
 %changelog
 * Fri Dec 18 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
+- Video core: power the CVP block (MVS1 power domain and clocks) with the
+  core, as Qualcomm's SM8150 driver does (patch 0035); on -27 the firmware
+  answered core init but never went idle and didn't answer session init
+
+* Fri Dec 18 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
 - Video core: TrustZone now starts it (tested on -26). Patch 0034 adds
   Iris1's register setup from Qualcomm's SM8150 driver (interrupt mask,
   DSP queue registers, CPU clock gating), and keeps the core powered

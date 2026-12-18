@@ -360,3 +360,12 @@ Qualcomm's SM8150 driver does three extra register writes on this core
 -27 (patch 0034) adds them, and keeps the core powered rather than failing
 if it still doesn't idle, so decoding can be tried.
 
+**Kernel -27 (Dec 18):** the decoder registers (`/dev/video0`, `/dev/video1`;
+H.264, VP8, VP9, HEVC, MPEG-2). Firmware version `14:VIDEO.IR.1.2-00042-PROD-1`.
+The core still never reports idle (CPU status `0x0`, no WFI; control status
+`0x1`, init only), and opening a decode session times out after 1 s (the
+firmware doesn't answer session init). Qualcomm's SM8150 node powers all three
+video power domains (MVSC, MVS0, and MVS1 for the CVP block) and all six
+clocks whenever the core is on; we left MVS1 off. Kernel -28 (patch 0035)
+powers it with the core.
+
