@@ -1,0 +1,150 @@
+From 620540fe6f4a8d3598b69e172ee77831d336afd9 Mon Sep 17 00:00:00 2001
+From: Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>
+Date: Sat, 19 Dec 2026 00:09:06 +0100
+Subject: [PATCH] media: venus: Dump firmware state on Iris1 timeouts
+
+The SC8180X firmware answers HFI core init and then stays busy (no WFI,
+no idle message) and doesn't answer session init, with nothing logged.
+For bring-up, on Iris1:
+- ask the firmware for all debug message levels at core init;
+- when the core doesn't go idle, and when a session command times out,
+  print the CPU, control and interrupt status registers, each queue's
+  read and write indexes (did the firmware take our commands, did it
+  answer?), the firmware's debug messages, and its failure reason (SFR).
+---
+ drivers/media/platform/qcom/venus/hfi.c       |  5 +-
+ drivers/media/platform/qcom/venus/hfi.h       |  2 +
+ drivers/media/platform/qcom/venus/hfi_venus.c | 66 ++++++++++++++++++-
+ 3 files changed, 71 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/media/platform/qcom/venus/hfi.c b/drivers/media/platform/qcom/venus/hfi.c
+index 675e6fd1e..7b99974f2 100644
+--- a/drivers/media/platform/qcom/venus/hfi.c
++++ b/drivers/media/platform/qcom/venus/hfi.c
+@@ -143,8 +143,11 @@ static int wait_session_msg(struct venus_inst *inst)
+ 	int ret;
+ 
+ 	ret = wait_for_completion_timeout(&inst->done, TIMEOUT);
+-	if (!ret)
++	if (!ret) {
++		if (inst->core->ops->dump)
++			inst->core->ops->dump(inst->core, "session command timed out");
+ 		return -ETIMEDOUT;
++	}
+ 
+ 	if (inst->error != HFI_ERR_NONE)
+ 		return -EIO;
+diff --git a/drivers/media/platform/qcom/venus/hfi.h b/drivers/media/platform/qcom/venus/hfi.h
+index 0338841d5..6675dae62 100644
+--- a/drivers/media/platform/qcom/venus/hfi.h
++++ b/drivers/media/platform/qcom/venus/hfi.h
+@@ -106,6 +106,8 @@ struct hfi_inst_ops {
+ };
+ 
+ struct hfi_ops {
++	/* Optional: print firmware state for bring-up (Iris1). */
++	void (*dump)(struct venus_core *core, const char *why);
+ 	int (*core_init)(struct venus_core *core);
+ 	int (*core_deinit)(struct venus_core *core);
+ 	int (*core_trigger_ssr)(struct venus_core *core, u32 trigger_type);
+diff --git a/drivers/media/platform/qcom/venus/hfi_venus.c b/drivers/media/platform/qcom/venus/hfi_venus.c
+index 5eed70a22..1f116aa61 100644
+--- a/drivers/media/platform/qcom/venus/hfi_venus.c
++++ b/drivers/media/platform/qcom/venus/hfi_venus.c
+@@ -965,7 +965,11 @@ static int venus_sys_set_default_properties(struct venus_hfi_device *hdev)
+ 	const struct venus_resources *res = hdev->core->res;
+ 	int ret;
+ 
+-	ret = venus_sys_set_debug(hdev, venus_fw_debug);
++	/* Iris1 bring-up: ask for all firmware debug message levels. */
++	ret = venus_sys_set_debug(hdev, IS_IRIS1(hdev->core) ?
++				  (HFI_DEBUG_MSG_LOW | HFI_DEBUG_MSG_MEDIUM |
++				   HFI_DEBUG_MSG_HIGH | HFI_DEBUG_MSG_ERROR |
++				   HFI_DEBUG_MSG_FATAL) : venus_fw_debug);
+ 	if (ret)
+ 		dev_warn(dev, "setting fw debug msg ON failed (%d)\n", ret);
+ 
+@@ -1017,6 +1021,64 @@ static void venus_flush_debug_queue(struct venus_hfi_device *hdev)
+ 	}
+ }
+ 
++/*
++ * Iris1 bring-up: print what the firmware has said and done. Shows the
++ * status registers, whether it consumed our commands (command queue read
++ * index vs write index) and answered (message queue), its debug messages,
++ * and its failure reason (SFR), if any.
++ */
++static void venus_iris1_dump(struct venus_core *core, const char *why)
++{
++	struct venus_hfi_device *hdev = to_hfi_priv(core);
++	struct device *dev = core->dev;
++	void *packet = hdev->dbg_buf;
++	unsigned int i, n = 0;
++
++	if (!IS_IRIS1(core))
++		return;
++
++	dev_info(dev, "Iris1 dump (%s): cpu status %#x, ctrl status %#x, intr status %#x, intr mask %#x\n",
++		 why, readl(core->wrapper_base + WRAPPER_CPU_STATUS),
++		 readl(core->cpu_cs_base + CPU_CS_SCIACMDARG0),
++		 readl(core->wrapper_base + WRAPPER_INTR_STATUS),
++		 readl(core->wrapper_base + WRAPPER_INTR_MASK));
++
++	for (i = 0; i < IFACEQ_NUM; i++) {
++		struct hfi_queue_header *qhdr = hdev->queues[i].qhdr;
++
++		if (!qhdr)
++			continue;
++		dev_info(dev, "Iris1 dump: queue %u (%s): status %u, read %u, write %u, rx_req %u, tx_req %u\n",
++			 i, i == IFACEQ_CMD_IDX ? "commands" : i == IFACEQ_MSG_IDX ? "messages" : "debug",
++			 qhdr->status, qhdr->read_idx, qhdr->write_idx, qhdr->rx_req, qhdr->tx_req);
++	}
++
++	/* venus_iface_dbgq_read() takes hdev->lock itself. */
++	while (n < 64 && !venus_iface_dbgq_read(hdev, packet)) {
++		struct hfi_msg_sys_debug_pkt *pkt = packet;
++
++		n++;
++		if (pkt->hdr.pkt_type == HFI_MSG_SYS_COV)
++			continue;
++		dev_info(dev, "Iris1 firmware: %.*s\n",
++			 (int)min_t(u32, pkt->msg_size, IFACEQ_VAR_HUGE_PKT_SIZE - sizeof(*pkt)),
++			 pkt->msg_data);
++	}
++	if (!n)
++		dev_info(dev, "Iris1 dump: no firmware debug messages\n");
++
++	if (hdev->sfr.kva) {
++		struct hfi_sfr *sfr = hdev->sfr.kva;
++
++		if (sfr->data[0])
++			dev_info(dev, "Iris1 dump: firmware failure reason: %.*s\n",
++				 (int)min_t(u32, sfr->buf_size, ALIGNED_SFR_SIZE - sizeof(*sfr)),
++				 sfr->data);
++		else
++			dev_info(dev, "Iris1 dump: no firmware failure reason\n");
++	}
++}
++
+ static int venus_prepare_power_collapse(struct venus_hfi_device *hdev,
+ 					bool wait)
+ {
+@@ -1635,6 +1697,7 @@ static int venus_suspend_3xx(struct venus_core *core)
+ 			ret, readl(hdev->core->wrapper_base + WRAPPER_CPU_STATUS),
+ 			readl(cpu_cs_base + CPU_CS_SCIACMDARG0));
+ 		/* -EBUSY keeps runtime PM usable: the core just stays powered. */
++		venus_iris1_dump(core, "core didn't go idle");
+ 		return IS_IRIS1(hdev->core) ? -EBUSY : ret;
+ 	}
+ 
+@@ -1675,6 +1738,7 @@ static int venus_suspend(struct venus_core *core)
+ }
+ 
+ static const struct hfi_ops venus_hfi_ops = {
++	.dump				= venus_iris1_dump,
+ 	.core_init			= venus_core_init,
+ 	.core_deinit			= venus_core_deinit,
+ 	.core_trigger_ssr		= venus_core_trigger_ssr,
+-- 
+2.43.0
+

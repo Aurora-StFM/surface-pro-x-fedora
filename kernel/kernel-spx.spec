@@ -83,6 +83,10 @@ done
 %ghost %dir /boot/dtb-%{kver}
 
 %changelog
+* Sat Dec 19 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
+- Video core bring-up: on timeouts, print the firmware's state, queue
+  indexes, debug messages and failure reason (patch 0036)
+
 * Fri Dec 18 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
 - Video core: power the CVP block (MVS1 power domain and clocks) with the
   core, as Qualcomm's SM8150 driver does (patch 0035); on -27 the firmware
