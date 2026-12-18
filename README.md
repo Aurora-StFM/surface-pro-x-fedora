@@ -107,8 +107,8 @@ The details and priorities are in the [Roadmap](docs/Roadmap.md).
 - [ ] Proximity sensor, compass together with the accelerometer
 - [ ] Audio DSP at boot, microphones (in testing)
 - [ ] Cameras, LTE
-- [ ] Atomic image in the style of Aurora
-- [ ] Helper app for the Surface's quirks and the Surface Pen
+- [ ] [Atomic images built for this hardware](https://github.com/Aurora-StFM/bowshock)
+- [ ] [Helper app](https://github.com/Aurora-StFM/lambda-manager) for the Surface's quirks and the Surface Pen
 
 ## License
 
