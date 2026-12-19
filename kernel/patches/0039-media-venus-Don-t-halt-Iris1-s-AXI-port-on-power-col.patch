@@ -1,0 +1,52 @@
+From 6d70e48560a18a4dd335dacbd09995e1697dc7a5 Mon Sep 17 00:00:00 2001
+From: Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>
+Date: Sat, 19 Dec 2026 18:00:43 +0100
+Subject: [PATCH] media: venus: Don't halt Iris1's AXI port on power collapse
+
+With iris1_power_collapse, the SC8180X firmware goes idle and accepts
+power collapse, but after power-on and TrustZone resume it never
+answers the restart handshake.
+
+For power collapse, venus halts the AXI port through VBIF before
+powering off. Qualcomm's SM8150 driver doesn't: its power collapse
+calls __venus_power_off(device, false), and the AXI bridge is only
+reset on a full core reset. A halt request that survives the power-off
+would keep the firmware from memory when it restarts. Skip the halt on
+Iris1, and add the VBIF halt registers to the bring-up dump.
+---
+ drivers/media/platform/qcom/venus/hfi_venus.c | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+
+diff --git a/drivers/media/platform/qcom/venus/hfi_venus.c b/drivers/media/platform/qcom/venus/hfi_venus.c
+index 5561bb6e0..0705aa5f5 100644
+--- a/drivers/media/platform/qcom/venus/hfi_venus.c
++++ b/drivers/media/platform/qcom/venus/hfi_venus.c
+@@ -599,6 +599,15 @@ static int venus_halt_axi(struct venus_hfi_device *hdev)
+ 	if (IS_AR50_LITE(hdev->core))
+ 		return 0;
+ 
++	/*
++	 * Iris1: Qualcomm's SM8150 driver doesn't halt the AXI port on power
++	 * collapse (__venus_power_off(device, false)), only when resetting
++	 * the core. A halt request left set would keep the firmware from
++	 * memory after the restart.
++	 */
++	if (IS_IRIS1(hdev->core))
++		return 0;
++
+ 	if (IS_IRIS2(hdev->core) || IS_IRIS2_1(hdev->core)) {
+ 		writel(0x3, cpu_cs_base + CPU_CS_X2RPMH_V6);
+ 
+@@ -1051,6 +1060,9 @@ static void venus_iris1_dump(struct venus_core *core, const char *why)
+ 		 readl(core->cpu_cs_base + CPU_CS_SCIACMDARG0),
+ 		 readl(core->wrapper_base + WRAPPER_INTR_STATUS),
+ 		 readl(core->wrapper_base + WRAPPER_INTR_MASK));
++	dev_info(dev, "Iris1 dump: AXI halt ctrl0 %#x, ctrl1 %#x\n",
++		 readl(core->vbif_base + VBIF_AXI_HALT_CTRL0),
++		 readl(core->vbif_base + VBIF_AXI_HALT_CTRL1));
+ 
+ 	for (i = 0; i < IFACEQ_NUM; i++) {
+ 		struct hfi_queue_header *qhdr = hdev->queues[i].qhdr;
+-- 
+2.43.0
+

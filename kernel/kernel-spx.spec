@@ -84,6 +84,11 @@ done
 
 %changelog
 * Sat Dec 19 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
+- Video core power collapse: don't halt the AXI port first, as Qualcomm's
+  SM8150 driver doesn't (patch 0039); still opt-in with
+  venus_core.iris1_power_collapse=1
+
+* Sat Dec 19 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
 - Video core: keep it powered while the driver is loaded; power collapse
   works but the restart afterwards doesn't yet (patch 0038, option
   venus_core.iris1_power_collapse to test it)
