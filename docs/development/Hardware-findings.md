@@ -395,4 +395,6 @@ While loaded, the driver blocks system sleep.
 0.62 s for VP8 and 0.63 s for H.264 (about 190 frames per second), through
 GStreamer's `v4l2vp8dec` / `v4l2h264dec`. VP9 (`v4l2vp9dec`) produced no
 frame and hit the script's 60 s timeout, with no kernel messages.
+The decoded frames (frame 30 of each) are correct: full SMPTE colour bars,
+right colours and layout, no tearing or offset.
 
