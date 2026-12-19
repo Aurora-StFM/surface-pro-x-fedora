@@ -382,3 +382,11 @@ hardware-triggered mode when the firmware's low power mode is on; upstream's
 Qualcomm's way, and makes low power mode a module option
 (`venus_core.fw_low_power_mode`).
 
+**Kernel -30 (Dec 19):** with the codec domains handed to the firmware, it
+goes idle and accepts power collapse (the idle timeout is gone). After
+power-on and TrustZone resume, though, it doesn't answer the restart
+handshake (`failed to reset venus core`), and probe failed. Kernel -31
+(patch 0038) keeps the core powered while the driver is loaded, like
+Googlebook OS; `venus_core.iris1_power_collapse=1` tries power collapse.
+While loaded, the driver blocks system sleep.
+

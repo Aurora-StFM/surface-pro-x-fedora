@@ -1,0 +1,89 @@
+From fdd16c9834a5226fc21b161de8954b6075489d42 Mon Sep 17 00:00:00 2001
+From: Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>
+Date: Sat, 19 Dec 2026 15:33:45 +0100
+Subject: [PATCH] media: venus: Keep the Iris1 core powered unless asked to
+ power-collapse
+
+With the codec domains handed to the firmware (patch 0037), the SC8180X
+firmware goes idle and accepts power collapse, but after power-on and
+TrustZone resume it doesn't answer the restart handshake
+(VIDC_CTRL_INIT), and probe fails with "failed to reset venus core".
+
+Until that works, keep the core powered while the driver is loaded, as
+Googlebook OS for the Surface Pro X does: on Iris1 runtime suspend
+returns -EBUSY (probe then keeps the core on) unless the new
+iris1_power_collapse module parameter is set, so the restart can be
+tested without a rebuild. Dump the firmware state when the restart
+handshake fails.
+
+While the driver is loaded this also blocks system sleep; it's opt-in
+(sc8180x_experimental) for now.
+---
+ drivers/media/platform/qcom/venus/core.c      |  2 +-
+ drivers/media/platform/qcom/venus/hfi_venus.c | 16 ++++++++++++++++
+ 2 files changed, 17 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/media/platform/qcom/venus/core.c b/drivers/media/platform/qcom/venus/core.c
+index 745b4ce38..603534380 100644
+--- a/drivers/media/platform/qcom/venus/core.c
++++ b/drivers/media/platform/qcom/venus/core.c
+@@ -515,7 +515,7 @@ static int venus_probe(struct platform_device *pdev)
+ 		 */
+ 		if (!IS_IRIS1(core) || ret != -EBUSY)
+ 			goto err_of_depopulate;
+-		dev_warn(dev, "Iris1: core didn't report idle; keeping it powered\n");
++		dev_info(dev, "Iris1: keeping the core powered while the driver is loaded\n");
+ 	}
+ 
+ 	venus_dbgfs_init(core);
+diff --git a/drivers/media/platform/qcom/venus/hfi_venus.c b/drivers/media/platform/qcom/venus/hfi_venus.c
+index 818f16e67..5561bb6e0 100644
+--- a/drivers/media/platform/qcom/venus/hfi_venus.c
++++ b/drivers/media/platform/qcom/venus/hfi_venus.c
+@@ -131,6 +131,10 @@ struct venus_hfi_device {
+ 
+ static bool venus_pkt_debug;
+ int venus_fw_debug = HFI_DEBUG_MSG_ERROR | HFI_DEBUG_MSG_FATAL;
++static bool venus_iris1_power_collapse;
++module_param_named(iris1_power_collapse, venus_iris1_power_collapse, bool, 0444);
++MODULE_PARM_DESC(iris1_power_collapse, "Power the SC8180X video core down when idle (experimental: waking it up again fails)");
++
+ bool venus_fw_low_power_mode = true;
+ module_param_named(fw_low_power_mode, venus_fw_low_power_mode, bool, 0444);
+ MODULE_PARM_DESC(fw_low_power_mode, "Let the firmware power-collapse the codec (default on)");
+@@ -537,6 +541,8 @@ static u32 venus_hwversion(struct venus_hfi_device *hdev)
+ 	return major;
+ }
+ 
++static void venus_iris1_dump(struct venus_core *core, const char *why);
++
+ static int venus_run(struct venus_hfi_device *hdev)
+ {
+ 	struct device *dev = hdev->core->dev;
+@@ -570,6 +576,7 @@ static int venus_run(struct venus_hfi_device *hdev)
+ 	ret = venus_boot_core(hdev);
+ 	if (ret) {
+ 		dev_err(dev, "failed to reset venus core\n");
++		venus_iris1_dump(hdev->core, "firmware didn't restart");
+ 		return ret;
+ 	}
+ 
+@@ -1671,6 +1678,15 @@ static int venus_suspend_3xx(struct venus_core *core)
+ 	if (!hdev->power_enabled || hdev->suspended)
+ 		return 0;
+ 
++	/*
++	 * Iris1: the firmware goes idle and powers down, but doesn't come
++	 * back after the restart handshake yet, so by default the core stays
++	 * powered while the driver is loaded. -EBUSY tells runtime PM to try
++	 * again later instead of failing.
++	 */
++	if (IS_IRIS1(core) && !venus_iris1_power_collapse)
++		return -EBUSY;
++
+ 	mutex_lock(&hdev->lock);
+ 	ret = venus_is_valid_state(hdev);
+ 	mutex_unlock(&hdev->lock);
+-- 
+2.43.0
+

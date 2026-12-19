@@ -84,6 +84,11 @@ done
 
 %changelog
 * Sat Dec 19 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
+- Video core: keep it powered while the driver is loaded; power collapse
+  works but the restart afterwards doesn't yet (patch 0038, option
+  venus_core.iris1_power_collapse to test it)
+
+* Sat Dec 19 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
 - Video core: power the codec with the core and hand the codec and CVP
   power domains to the firmware, as Qualcomm's SM8150 driver does; the
   firmware stopped reading commands after core init (patch 0037). New
