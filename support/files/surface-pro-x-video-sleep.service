@@ -1,0 +1,18 @@
+[Unit]
+Description=Surface Pro X: unload the experimental video core driver around system sleep
+# The driver keeps the video core powered while loaded (sc8180x_experimental),
+# which blocks sleep. Unloaded before sleep, loaded again (ExecStop) when
+# sleep.target goes away after resume. Does nothing without the option.
+Before=sleep.target
+StopWhenUnneeded=yes
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/surface-pro-x/surface-pro-x-video-sleep stop
+ExecStop=/usr/libexec/surface-pro-x/surface-pro-x-video-sleep start
+TimeoutStartSec=30
+TimeoutStopSec=30
+
+[Install]
+WantedBy=sleep.target

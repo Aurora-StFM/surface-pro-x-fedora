@@ -1,0 +1,50 @@
+#!/bin/sh
+# Unload the experimental video core driver around system sleep.
+#
+# With sc8180x_experimental=1, venus keeps the SC8180X video core powered
+# while it's loaded (its firmware doesn't restart after a power collapse
+# yet), which also blocks system sleep. Unloading and loading the driver
+# again does restart it reliably, so this runs before sleep (stop) and after
+# resume (start), from surface-pro-x-video-sleep.service.
+#
+# Does nothing when the driver isn't loaded with sc8180x_experimental=1.
+# Usage: surface-pro-x-video-sleep stop|start
+
+STATE=/run/surface-pro-x/video-sleep
+PARAM=/sys/module/venus_core/parameters/sc8180x_experimental
+
+log() { echo "surface-pro-x-video-sleep: $*"; }
+
+stop() {
+    [ "$(cat "$PARAM" 2>/dev/null)" = "Y" ] || exit 0
+    mkdir -p "${STATE%/*}"
+    touch "$STATE"
+    # The decoder and encoder modules sit on top of venus_core. A program
+    # that still has /dev/video* open keeps them loaded; retry briefly.
+    for try in 1 2 3 4 5; do
+        if modprobe -r venus_enc venus_dec venus_core 2>/dev/null; then
+            log "video core driver unloaded for sleep"
+            exit 0
+        fi
+        sleep 1
+    done
+    log "couldn't unload the video core driver (a program has /dev/video* open?); sleep may fail"
+    exit 1
+}
+
+start() {
+    [ -e "$STATE" ] || exit 0
+    rm -f "$STATE"
+    if modprobe venus_core sc8180x_experimental=1; then
+        log "video core driver loaded again"
+    else
+        log "couldn't load the video core driver again"
+        exit 1
+    fi
+}
+
+case "$1" in
+    stop) stop ;;
+    start) start ;;
+    *) echo "usage: $0 stop|start" >&2; exit 2 ;;
+esac

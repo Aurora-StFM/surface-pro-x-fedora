@@ -406,3 +406,15 @@ faulted. A fresh TrustZone start always works (probe), so kernel -33
 `venus_core.iris1_power_collapse=1`, runtime suspend shuts the firmware down
 when no video is open, and resume boots it again like probe.
 
+**Kernel -33 (Dec 19):** the shutdown-and-reboot approach doesn't work
+either: after `venus_shutdown()` and a fresh PAS start (`TrustZone start
+returned 0` again), the firmware still doesn't answer the handshake (control
+status `0x0`, queues untouched). Unloading and loading the module restarts
+it every time. Differences between that and the in-driver restart: the
+power domains are detached (`core_put`), the HFI queue memory is freed and
+allocated again (`hfi_destroy`/`hfi_create`), and more time passes. Not yet
+narrowed down. For now support 1.29 unloads the driver before sleep and
+loads it again after resume; idle power with the core held on wasn't
+measurably different (about 4.6 W either way; the comparison wasn't clean
+because the module couldn't be unloaded at the time).
+

@@ -1,5 +1,5 @@
 Name:           surface-pro-x-support
-Version:        1.28
+Version:        1.29
 Release:        1
 Summary:        Fedora integration for the Microsoft Surface Pro X
 License:        MIT
@@ -30,6 +30,8 @@ Source23:       tuned-powersave.conf
 Source24:       tuned-balanced-battery.conf
 Source25:       tuned-balanced.conf
 Source26:       tuned-throughput-performance.conf
+Source27:       surface-pro-x-video-sleep
+Source28:       surface-pro-x-video-sleep.service
 
 Requires:       systemd-udev
 Requires:       dracut
@@ -82,6 +84,9 @@ install -Dm0644 %{SOURCE20} %{buildroot}/usr/lib/systemd/system/surface-pro-x-au
 mkdir -p %{buildroot}/usr/lib/systemd/system/sleep.target.wants
 ln -s ../surface-pro-x-audio-sleep.service %{buildroot}/usr/lib/systemd/system/sleep.target.wants/surface-pro-x-audio-sleep.service
 install -Dm0644 %{SOURCE21} %{buildroot}/usr/lib/systemd/system/surface-pro-x-touch-resume.service
+install -Dm0755 %{SOURCE27} %{buildroot}/usr/libexec/surface-pro-x/surface-pro-x-video-sleep
+install -Dm0644 %{SOURCE28} %{buildroot}/usr/lib/systemd/system/surface-pro-x-video-sleep.service
+ln -s ../surface-pro-x-video-sleep.service %{buildroot}/usr/lib/systemd/system/sleep.target.wants/surface-pro-x-video-sleep.service
 ln -s ../surface-pro-x-touch-resume.service %{buildroot}/usr/lib/systemd/system/sleep.target.wants/surface-pro-x-touch-resume.service
 install -Dm0644 %{SOURCE6} %{buildroot}/usr/lib/systemd/system-preset/50-surface-pro-x.preset
 install -Dm0644 %{SOURCE22} %{buildroot}/usr/lib/modprobe.d/surface-pro-x-tcs3430.conf
@@ -152,6 +157,9 @@ fi
 /usr/lib/systemd/system/sleep.target.wants/surface-pro-x-audio-sleep.service
 /usr/lib/systemd/system/surface-pro-x-touch-resume.service
 /usr/lib/systemd/system/sleep.target.wants/surface-pro-x-touch-resume.service
+/usr/libexec/surface-pro-x/surface-pro-x-video-sleep
+/usr/lib/systemd/system/surface-pro-x-video-sleep.service
+/usr/lib/systemd/system/sleep.target.wants/surface-pro-x-video-sleep.service
 /usr/libexec/surface-pro-x/surface-pro-x-bt-address
 /usr/lib/systemd/system/surface-pro-x-bt-address.service
 /usr/lib/systemd/system-preset/50-surface-pro-x.preset
@@ -188,6 +196,12 @@ if [ $1 -eq 0 ]; then
 fi
 
 %changelog
+* Sat Dec 19 2026 Surface Pro X Fedora kit <spx@localhost> - 1.29-1
+- surface-pro-x-video-sleep.service: unload the experimental video core
+  driver (venus with sc8180x_experimental=1) before sleep and load it
+  again after resume; while loaded it keeps the core powered and blocks
+  sleep, and only a reload restarts its firmware reliably so far
+
 * Fri Dec 18 2026 Surface Pro X Fedora kit <spx@localhost> - 1.28-1
 - surface-pro-x-install: a drive without Windows (Fedora on the whole
   drive) is a normal case now, so say that instead of warning
