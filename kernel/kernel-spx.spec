@@ -84,6 +84,12 @@ done
 
 %changelog
 * Sat Dec 19 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
+- Video core: power the codec with the core and hand the codec and CVP
+  power domains to the firmware, as Qualcomm's SM8150 driver does; the
+  firmware stopped reading commands after core init (patch 0037). New
+  venus_core option fw_low_power_mode (default on)
+
+* Sat Dec 19 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
 - Video core bring-up: on timeouts, print the firmware's state, queue
   indexes, debug messages and failure reason (patch 0036)
 

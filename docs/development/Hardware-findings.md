@@ -369,3 +369,16 @@ video power domains (MVSC, MVS0, and MVS1 for the CVP block) and all six
 clocks whenever the core is on; we left MVS1 off. Kernel -28 (patch 0035)
 powers it with the core.
 
+**Kernel -29 dump (Dec 19):** after core init the firmware has consumed the
+commands (command queue read 18 = write 18) and the driver has read all its
+answers (message queue 814 = 814); 3 interrupts. Its debug messages are its
+version and build date (Jul 30 2020); no failure reason. Opening a decode
+session then times out: the command queue's write index grows (29, 40, ...
+84) but its read index stays at 18, so the firmware never reads another
+command, and its CPU never reaches WFI. Qualcomm's SM8150 driver powers the
+codec (MVS0) and CVP (MVS1) domains with the core and hands them to
+hardware-triggered mode when the firmware's low power mode is on; upstream's
+4xx path powers MVS0 only per session. Kernel -30 (patch 0037) does it
+Qualcomm's way, and makes low power mode a module option
+(`venus_core.fw_low_power_mode`).
+

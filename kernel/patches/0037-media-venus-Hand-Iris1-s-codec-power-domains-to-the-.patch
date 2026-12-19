@@ -1,0 +1,158 @@
+From e3e35912b30934071a2642d8c65f1c48e8537790 Mon Sep 17 00:00:00 2001
+From: Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>
+Date: Sat, 19 Dec 2026 14:56:29 +0100
+Subject: [PATCH] media: venus: Hand Iris1's codec power domains to the
+ firmware at power-on
+
+The bring-up dump (patch 0036) shows the SC8180X firmware consuming the
+commands queued during core init (command queue read index 18) and then
+never reading another: session init commands pile up (write index 29,
+40, ... 84) while the read index stays at 18, with no interrupts, debug
+messages or failure reason. Its CPU never reaches WFI.
+
+At core init, venus tells the firmware it may power-collapse the codec
+itself (HFI_PROPERTY_SYS_CODEC_POWER_PLANE_CTRL, low power mode).
+Qualcomm's SM8150 driver turns on the codec (MVS0) and CVP (MVS1)
+power domains with the core and, once the clocks run, hands them to
+hardware-triggered mode when low power mode is on
+(__enable_hw_power_collapse). The 4xx path here powers MVS0 only per
+session and keeps the domains in software mode until then, so the
+firmware is likely waiting on domains it can't control.
+
+On Iris1, do as Qualcomm: power vcodec0 and its clocks with the core,
+switch vcodec0 and vcodec1 to hardware mode after the clocks are on
+(when low power mode is on), and back before powering off; per-session
+codec power control becomes a no-op.
+
+Low power mode becomes a module parameter (fw_low_power_mode, default
+on), so the opposite experiment needs no rebuild.
+---
+ drivers/media/platform/qcom/venus/core.h      |  2 +
+ drivers/media/platform/qcom/venus/hfi_venus.c |  4 +-
+ .../media/platform/qcom/venus/pm_helpers.c    | 56 +++++++++++++++++--
+ 3 files changed, 57 insertions(+), 5 deletions(-)
+
+diff --git a/drivers/media/platform/qcom/venus/core.h b/drivers/media/platform/qcom/venus/core.h
+index 4621356ad..e2f184553 100644
+--- a/drivers/media/platform/qcom/venus/core.h
++++ b/drivers/media/platform/qcom/venus/core.h
+@@ -24,6 +24,8 @@
+ #define VDBGFW	"VenusFW  : "
+ 
+ #define VIDC_CLKS_NUM_MAX		6
++
++extern bool venus_fw_low_power_mode;
+ #define VIDC_VCODEC_CLKS_NUM_MAX	2
+ #define VIDC_RESETS_NUM_MAX		2
+ #define VIDC_MAX_HIER_CODING_LAYER 6
+diff --git a/drivers/media/platform/qcom/venus/hfi_venus.c b/drivers/media/platform/qcom/venus/hfi_venus.c
+index 1f116aa61..818f16e67 100644
+--- a/drivers/media/platform/qcom/venus/hfi_venus.c
++++ b/drivers/media/platform/qcom/venus/hfi_venus.c
+@@ -131,7 +131,9 @@ struct venus_hfi_device {
+ 
+ static bool venus_pkt_debug;
+ int venus_fw_debug = HFI_DEBUG_MSG_ERROR | HFI_DEBUG_MSG_FATAL;
+-static bool venus_fw_low_power_mode = true;
++bool venus_fw_low_power_mode = true;
++module_param_named(fw_low_power_mode, venus_fw_low_power_mode, bool, 0444);
++MODULE_PARM_DESC(fw_low_power_mode, "Let the firmware power-collapse the codec (default on)");
+ static int venus_hw_rsp_timeout = 1000;
+ static bool venus_fw_coverage;
+ 
+diff --git a/drivers/media/platform/qcom/venus/pm_helpers.c b/drivers/media/platform/qcom/venus/pm_helpers.c
+index a378cf7f4..f65f82da9 100644
+--- a/drivers/media/platform/qcom/venus/pm_helpers.c
++++ b/drivers/media/platform/qcom/venus/pm_helpers.c
+@@ -457,6 +457,10 @@ static int poweroff_coreid(struct venus_core *core, unsigned int coreid_mask)
+ {
+ 	int ret;
+ 
++	/* Iris1 powers its codec with the core (core_power_v4). */
++	if (IS_IRIS1(core))
++		return 0;
++
+ 	if (coreid_mask & VIDC_CORE_ID_1) {
+ 		ret = vcodec_control_v4(core, VIDC_CORE_ID_1, true);
+ 		if (ret)
+@@ -500,6 +504,10 @@ static int poweron_coreid(struct venus_core *core, unsigned int coreid_mask)
+ {
+ 	int ret;
+ 
++	/* Iris1 powers its codec with the core (core_power_v4). */
++	if (IS_IRIS1(core))
++		return 0;
++
+ 	if (coreid_mask & VIDC_CORE_ID_1) {
+ 		ret = pm_runtime_get_sync(core->pmdomains->pd_devs[1]);
+ 		if (ret < 0)
+@@ -1025,10 +1033,17 @@ static int core_power_v4(struct venus_core *core, int on)
+ 	struct device *dev = core->dev;
+ 	struct device *pmctrl = core->pmdomains ?
+ 			core->pmdomains->pd_devs[0] : NULL;
+-	/* Iris1: the CVP power domain (vcodec1) is on whenever the core is. */
+-	struct device *cvp = IS_IRIS1(core) && core->pmdomains &&
+-			core->pmdomains->num_pds > 2 ?
+-			core->pmdomains->pd_devs[2] : NULL;
++	/*
++	 * Iris1: as in Qualcomm's SM8150 driver, the codec (vcodec0) and CVP
++	 * (vcodec1) power domains are on whenever the core is, and are handed
++	 * to the firmware (hardware-triggered mode) once the clocks run. The
++	 * firmware is told it may power-collapse them (low power mode), and
++	 * after core init it waits for them to be under its control.
++	 */
++	bool iris1 = IS_IRIS1(core) && core->pmdomains &&
++			core->pmdomains->num_pds > 2;
++	struct device *vcodec = iris1 ? core->pmdomains->pd_devs[1] : NULL;
++	struct device *cvp = iris1 ? core->pmdomains->pd_devs[2] : NULL;
+ 	int ret = 0;
+ 
+ 	if (on == POWER_ON) {
+@@ -1068,11 +1083,44 @@ static int core_power_v4(struct venus_core *core, int on)
+ 			writel(0, core->wrapper_base + WRAPPER_CPU_CGC_DIS);
+ 			writel(0, core->wrapper_base + WRAPPER_CPU_CLOCK_CONFIG);
+ 		}
++
++		if (!ret && vcodec) {
++			ret = pm_runtime_resume_and_get(vcodec);
++			if (!ret) {
++				ret = vcodec_clks_enable(core, core->vcodec0_clks);
++				if (ret)
++					pm_runtime_put_sync(vcodec);
++			}
++			/*
++			 * Hand both domains to the firmware, as Qualcomm's driver
++			 * does when low power mode is on.
++			 */
++			if (!ret && venus_fw_low_power_mode) {
++				if (dev_pm_genpd_set_hwmode(vcodec, true))
++					dev_warn(dev, "Iris1: vcodec0 hardware mode failed\n");
++				if (dev_pm_genpd_set_hwmode(cvp, true))
++					dev_warn(dev, "Iris1: vcodec1 (CVP) hardware mode failed\n");
++			}
++			if (ret) {
++				core_clks_disable(core);
++				pm_runtime_put_sync(cvp);
++				if (pmctrl)
++					pm_runtime_put_sync(pmctrl);
++			}
++		}
+ 	} else {
+ 		/* Drop the performance state vote */
+ 		if (core->opp_pmdomain)
+ 			dev_pm_opp_set_rate(dev, 0);
+ 
++		if (vcodec) {
++			/* Take the domains back from the firmware first. */
++			dev_pm_genpd_set_hwmode(vcodec, false);
++			dev_pm_genpd_set_hwmode(cvp, false);
++			vcodec_clks_disable(core, core->vcodec0_clks);
++			pm_runtime_put_sync(vcodec);
++		}
++
+ 		core_clks_disable(core);
+ 
+ 		ret = core_resets_reset(core);
+-- 
+2.43.0
+
