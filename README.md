@@ -58,6 +58,7 @@ Tested on an SQ1, last updated December 2026.
 | Cameras, LTE | Not working yet. See [Hardware findings](docs/development/Hardware-findings.md) |
 | GTK 4 apps (GNOME apps, Flatpaks) | Can draw with corrupted, displaced tiles (GTK's Vulkan renderer, turnip on the Adreno 680). Lambda Manager's Kit controls has a switch for all Flatpak apps; per app: `GSK_RENDERER=ngl <app>` or `TU_DEBUG=sysmem`. See [Hardware findings](docs/development/Hardware-findings.md). |
 | GPU monitoring | Plasma's System Monitor and btop only know PCI graphics cards, so they show no GPU. Lambda Manager 0.7 or later (built with `libksysguard-devel`) adds a plugin that shows the Adreno GPU's usage, clock and temperature in System Monitor and the sensor widgets; its Performance page shows the GPU load too. btop still shows none. |
+| Hardware video decoding | Experimental (kernel 6.18.3-31 or later): `sudo modprobe -r venus_core && sudo modprobe venus_core sc8180x_experimental=1` makes the video core decode H.264 and VP8 (720p at about 190 fps). VP9 hangs, HEVC and MPEG-2 are untested, and while the driver is loaded the core stays powered and the Surface can't sleep. Players don't use it yet; `tools/video-test.sh` tests it. |
 | Known issue | The screen sometimes stays black after boot (display handover). Hold the power button to restart. |
 
 ## Getting started

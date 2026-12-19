@@ -146,7 +146,12 @@ working install is in [Handover](development/Handover.md).
   `qcvss8180.mbn`, and the same file Googlebook OS runs. Googlebook OS has
   working decoding on a Venus driver adapted to this core, but starts the
   core without TrustZone, which needs EL2. TrustZone's standard start (PAS 9)
-  works at EL1 (kernel -26); next is the driver bring-up; see "Video core" in
+  works at EL1 (kernel -26), and since kernel -31 the venus driver decodes
+  H.264 and VP8 on the hardware (720p at about 190 frames per second), opt-in
+  with `venus_core.sc8180x_experimental=1`. Still to do: VP9 (hangs), HEVC
+  and MPEG-2 (untested), power collapse (the firmware doesn't restart after
+  it, so the core stays powered and blocks sleep while loaded), then playback
+  in browsers and video players. See "Video core" in
   [Hardware findings](development/Hardware-findings.md).
 - **Cameras** and **LTE**.
 

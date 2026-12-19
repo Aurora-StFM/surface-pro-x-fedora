@@ -390,3 +390,9 @@ handshake (`failed to reset venus core`), and probe failed. Kernel -31
 Googlebook OS; `venus_core.iris1_power_collapse=1` tries power collapse.
 While loaded, the driver blocks system sleep.
 
+**Kernel -31 (Dec 19): hardware decoding works.** With the core kept powered,
+`tools/video-test.sh` decoded 120 of 120 frames of a 1280x720 test clip in
+0.62 s for VP8 and 0.63 s for H.264 (about 190 frames per second), through
+GStreamer's `v4l2vp8dec` / `v4l2h264dec`. VP9 (`v4l2vp9dec`) produced no
+frame and hit the script's 60 s timeout, with no kernel messages.
+
