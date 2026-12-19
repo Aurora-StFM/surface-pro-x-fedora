@@ -84,6 +84,11 @@ done
 
 %changelog
 * Sat Dec 19 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
+- Video core: power the core off and hand its codec power domains back
+  when the driver is unloaded; they stayed under the stopped firmware's
+  control, so every later load timed out until a reboot (patch 0041)
+
+* Sat Dec 19 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
 - Video core: with venus_core.iris1_power_collapse=1, shut the firmware
   down when no video is open and boot it again when needed, instead of a
   regular power collapse (patch 0040); fixes a crash in -32's dump

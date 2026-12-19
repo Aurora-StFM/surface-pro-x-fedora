@@ -418,3 +418,14 @@ loads it again after resume; idle power with the core held on wasn't
 measurably different (about 4.6 W either way; the comparison wasn't clean
 because the module couldn't be unloaded at the time).
 
+**Support 1.29 sleep test (Dec 19):** unloading the driver before sleep and
+loading it after works for sleep, but the reload's probe failed with
+`-ETIMEDOUT` in `core_power_v4()`, as did every later load until a reboot.
+So "reloading restarts it" was only true for the first load after boot since
+kernel -30: `venus_remove()` never powered the core off (runtime suspend
+returns `-EBUSY` while it's kept on), so the codec GDSCs stayed in
+hardware-triggered mode after the firmware was stopped and never switched on
+again, and the clocks stayed on. Kernel -34 (patch 0041) powers the core off
+on unbind, hands the domains back, and takes back domains left in hardware
+mode at the next probe.
+
