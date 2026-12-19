@@ -84,6 +84,11 @@ done
 
 %changelog
 * Sat Dec 19 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
+- Video core: with venus_core.iris1_power_collapse=1, shut the firmware
+  down when no video is open and boot it again when needed, instead of a
+  regular power collapse (patch 0040); fixes a crash in -32's dump
+
+* Sat Dec 19 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
 - Video core power collapse: don't halt the AXI port first, as Qualcomm's
   SM8150 driver doesn't (patch 0039); still opt-in with
   venus_core.iris1_power_collapse=1

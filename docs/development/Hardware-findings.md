@@ -398,3 +398,11 @@ frame and hit the script's 60 s timeout, with no kernel messages.
 The decoded frames (frame 30 of each) are correct: full SMPTE colour bars,
 right colours and layout, no tearing or offset.
 
+**Kernel -32 (Dec 19):** without the AXI halt, the firmware still doesn't
+answer the restart handshake after power collapse and TrustZone resume
+(control status `0x0`), and reading the VBIF halt registers in the dump then
+faulted. A fresh TrustZone start always works (probe), so kernel -33
+(patch 0040) does what Googlebook OS does: with
+`venus_core.iris1_power_collapse=1`, runtime suspend shuts the firmware down
+when no video is open, and resume boots it again like probe.
+

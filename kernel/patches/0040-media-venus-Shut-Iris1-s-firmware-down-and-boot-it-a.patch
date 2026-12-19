@@ -1,0 +1,199 @@
+From 40065167234f4df0c1f688ee51ae71c9d3e9642c Mon Sep 17 00:00:00 2001
+From: Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>
+Date: Sat, 19 Dec 2026 18:18:13 +0100
+Subject: [PATCH] media: venus: Shut Iris1's firmware down and boot it again
+ for runtime PM
+
+After a regular power collapse, the SC8180X firmware doesn't answer the
+restart handshake after TrustZone resume, with or without the AXI halt
+(patch 0039): control status stays 0. A fresh TrustZone start (PAS
+auth_and_reset, then the same resume and handshake) works every time,
+at probe.
+
+So with iris1_power_collapse, do as Googlebook OS for the Surface Pro X
+does: when no video instance is open, runtime suspend deinitialises HFI,
+shuts the firmware down through TrustZone and powers the core off;
+runtime resume powers it on and boots the firmware again the way probe
+does (PAS load and start, HFI resume and core init). With instances
+open, suspend returns -EBUSY. The regular power-collapse path is no
+longer used on Iris1.
+
+Also remove the VBIF halt registers from the bring-up dump: reading them
+after the failed restart faulted.
+---
+ drivers/media/platform/qcom/venus/core.c      | 79 +++++++++++++++++++
+ drivers/media/platform/qcom/venus/core.h      |  3 +
+ drivers/media/platform/qcom/venus/hfi_venus.c | 17 ++--
+ 3 files changed, 89 insertions(+), 10 deletions(-)
+
+diff --git a/drivers/media/platform/qcom/venus/core.c b/drivers/media/platform/qcom/venus/core.c
+index 603534380..3c9895973 100644
+--- a/drivers/media/platform/qcom/venus/core.c
++++ b/drivers/media/platform/qcom/venus/core.c
+@@ -591,12 +591,88 @@ static void venus_core_shutdown(struct platform_device *pdev)
+ 	pm_runtime_put_sync(core->dev);
+ }
+ 
++/*
++ * Iris1 (SC8180X): after a regular power collapse the firmware doesn't
++ * answer the restart handshake. Instead, as Googlebook OS for the Surface
++ * Pro X does, shut the firmware down when no video instance is open and
++ * boot it again (TrustZone PAS, HFI init) on the next resume, like probe.
++ */
++static int venus_iris1_stop(struct venus_core *core)
++{
++	const struct venus_pm_ops *pm_ops = core->pm_ops;
++	int ret;
++
++	mutex_lock(&core->lock);
++	ret = list_empty(&core->instances) ? 0 : -EBUSY;
++	mutex_unlock(&core->lock);
++	if (ret)
++		return ret;
++
++	ret = hfi_core_deinit(core, false);
++	if (ret)
++		return -EBUSY;
++
++	if (!core->iris1_irq_off) {
++		disable_irq(core->irq);
++		core->iris1_irq_off = true;
++	}
++	venus_shutdown(core);
++
++	if (pm_ops->core_power)
++		pm_ops->core_power(core, POWER_OFF);
++	icc_set_bw(core->cpucfg_path, 0, 0);
++	icc_set_bw(core->video_path, 0, 0);
++
++	core->iris1_stopped = true;
++	dev_dbg(core->dev, "Iris1: firmware shut down\n");
++	return 0;
++}
++
++static int venus_iris1_start(struct venus_core *core)
++{
++	const struct venus_pm_ops *pm_ops = core->pm_ops;
++	int ret;
++
++	ret = icc_set_bw(core->video_path, kbps_to_icc(20000), 0);
++	if (!ret)
++		ret = icc_set_bw(core->cpucfg_path, kbps_to_icc(1000), 0);
++	if (!ret && pm_ops->core_power)
++		ret = pm_ops->core_power(core, POWER_ON);
++	if (ret)
++		return ret;
++
++	hfi_reinit(core);
++
++	ret = venus_boot(core);
++	if (!ret)
++		ret = venus_firmware_cfg(core);
++	if (!ret)
++		ret = hfi_core_resume(core, true);
++	if (core->iris1_irq_off) {
++		enable_irq(core->irq);
++		core->iris1_irq_off = false;
++	}
++	if (!ret)
++		ret = hfi_core_init(core);
++	if (ret) {
++		dev_err(core->dev, "Iris1: firmware restart failed (%d)\n", ret);
++		return ret;
++	}
++
++	core->iris1_stopped = false;
++	dev_dbg(core->dev, "Iris1: firmware booted again\n");
++	return 0;
++}
++
+ static __maybe_unused int venus_runtime_suspend(struct device *dev)
+ {
+ 	struct venus_core *core = dev_get_drvdata(dev);
+ 	const struct venus_pm_ops *pm_ops = core->pm_ops;
+ 	int ret;
+ 
++	if (IS_IRIS1(core) && venus_iris1_power_collapse)
++		return venus_iris1_stop(core);
++
+ 	ret = hfi_core_suspend(core);
+ 	if (ret)
+ 		return ret;
+@@ -652,6 +728,9 @@ static __maybe_unused int venus_runtime_resume(struct device *dev)
+ 	const struct venus_pm_ops *pm_ops = core->pm_ops;
+ 	int ret;
+ 
++	if (core->iris1_stopped)
++		return venus_iris1_start(core);
++
+ 	ret = icc_set_bw(core->video_path, kbps_to_icc(20000), 0);
+ 	if (ret)
+ 		return ret;
+diff --git a/drivers/media/platform/qcom/venus/core.h b/drivers/media/platform/qcom/venus/core.h
+index e2f184553..2c7037bc3 100644
+--- a/drivers/media/platform/qcom/venus/core.h
++++ b/drivers/media/platform/qcom/venus/core.h
+@@ -26,6 +26,7 @@
+ #define VIDC_CLKS_NUM_MAX		6
+ 
+ extern bool venus_fw_low_power_mode;
++extern bool venus_iris1_power_collapse;
+ #define VIDC_VCODEC_CLKS_NUM_MAX	2
+ #define VIDC_RESETS_NUM_MAX		2
+ #define VIDC_MAX_HIER_CODING_LAYER 6
+@@ -186,6 +187,8 @@ struct venus_format {
+  * @hwmode_dev:	a flag indicating that HW_CTRL_TRIGGER is used in clock driver
+  */
+ struct venus_core {
++	bool iris1_stopped;	/* Iris1: firmware shut down by runtime PM */
++	bool iris1_irq_off;	/* Iris1: interrupt disabled by venus_iris1_stop() */
+ 	void __iomem *base;
+ 	void __iomem *vbif_base;
+ 	void __iomem *cpu_base;
+diff --git a/drivers/media/platform/qcom/venus/hfi_venus.c b/drivers/media/platform/qcom/venus/hfi_venus.c
+index 0705aa5f5..0c682cff7 100644
+--- a/drivers/media/platform/qcom/venus/hfi_venus.c
++++ b/drivers/media/platform/qcom/venus/hfi_venus.c
+@@ -131,9 +131,9 @@ struct venus_hfi_device {
+ 
+ static bool venus_pkt_debug;
+ int venus_fw_debug = HFI_DEBUG_MSG_ERROR | HFI_DEBUG_MSG_FATAL;
+-static bool venus_iris1_power_collapse;
++bool venus_iris1_power_collapse;
+ module_param_named(iris1_power_collapse, venus_iris1_power_collapse, bool, 0444);
+-MODULE_PARM_DESC(iris1_power_collapse, "Power the SC8180X video core down when idle (experimental: waking it up again fails)");
++MODULE_PARM_DESC(iris1_power_collapse, "Shut the SC8180X video core down when no video is open (experimental)");
+ 
+ bool venus_fw_low_power_mode = true;
+ module_param_named(fw_low_power_mode, venus_fw_low_power_mode, bool, 0444);
+@@ -1060,9 +1060,6 @@ static void venus_iris1_dump(struct venus_core *core, const char *why)
+ 		 readl(core->cpu_cs_base + CPU_CS_SCIACMDARG0),
+ 		 readl(core->wrapper_base + WRAPPER_INTR_STATUS),
+ 		 readl(core->wrapper_base + WRAPPER_INTR_MASK));
+-	dev_info(dev, "Iris1 dump: AXI halt ctrl0 %#x, ctrl1 %#x\n",
+-		 readl(core->vbif_base + VBIF_AXI_HALT_CTRL0),
+-		 readl(core->vbif_base + VBIF_AXI_HALT_CTRL1));
+ 
+ 	for (i = 0; i < IFACEQ_NUM; i++) {
+ 		struct hfi_queue_header *qhdr = hdev->queues[i].qhdr;
+@@ -1691,12 +1688,12 @@ static int venus_suspend_3xx(struct venus_core *core)
+ 		return 0;
+ 
+ 	/*
+-	 * Iris1: the firmware goes idle and powers down, but doesn't come
+-	 * back after the restart handshake yet, so by default the core stays
+-	 * powered while the driver is loaded. -EBUSY tells runtime PM to try
+-	 * again later instead of failing.
++	 * Iris1: after a regular power collapse the firmware doesn't answer
++	 * the restart handshake, so it never takes this path. The core either
++	 * stays powered or is shut down and booted again (core.c,
++	 * iris1_power_collapse). -EBUSY tells runtime PM to retry later.
+ 	 */
+-	if (IS_IRIS1(core) && !venus_iris1_power_collapse)
++	if (IS_IRIS1(core))
+ 		return -EBUSY;
+ 
+ 	mutex_lock(&hdev->lock);
+-- 
+2.43.0
+
