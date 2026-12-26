@@ -344,6 +344,14 @@ Not taken yet: their UCSI fix (0015) doesn't apply to our tree; their Venus driv
   second. So Firefox keeps the compositor redrawing at 60 Hz while nothing
   changes, and most of the wake-ups (IPIs, IRQ work, RPMh requests) come
   with those frames.
+- Screen off (`kscreen-doctor --dpms off`), 300 s: about 1.4 W (one coarse
+  battery step). Cores powered down 94-95% of the time, and the cluster in
+  its deepest state (S1, the AOSS-sleep request) for 195 s, but `aosd`,
+  `cxsd` and `ddr` stayed at 0 since boot, also across a short s2idle sleep:
+  the AOSS never sleeps, so something outside the CPUs keeps CX or XO up.
+  Still active: the GCC and video clock controllers, PCIe (NVMe) and the
+  video core (kept powered since kernel -39). Remaining wake-ups: about 300
+  function-call IPIs/s and about 50 NVMe interrupts/s (Firefox was open).
 - The 60 Hz came from one tab: with the claude.ai tab in front, GPU
   interrupts stayed at 60/s; switching to another tab dropped them to
   10-15/s. A web page, not the kit. For power measurements, leave a static

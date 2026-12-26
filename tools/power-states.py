@@ -11,7 +11,9 @@ takes another, and prints what changed:
 - time in each CPU idle state, per core type (4 small, 4 big)
 - the CPU cluster's PM domain states (cluster off, AOSS sleep)
 - RPMh sleep statistics (qcom_stats: AOSS sleep, CX collapse, DDR), the
-  hardware's own record of how often and how long it slept
+  hardware's own record of how often and how long it slept, and the sleep
+  statistics of each DSP (modem, adsp, cdsp, slpi), which all have to be
+  asleep before the AOSS can sleep
 - the interrupts and wakeup sources that fired most
 - energy used and the average power, from the battery (run on battery)
 - devices kept active by runtime PM (awake test only)
@@ -92,11 +94,12 @@ def qcom_stats():
     except OSError:
         pass
     out = {}
-    # Only the RPMh SoC stats (read from their own memory). The per-subsystem
-    # files (adsp, apss, ...) look items up in SMEM, and on the Surface that
-    # lookup trips a kernel warning with a full backtrace on every read.
+    # aosd, cxsd and ddr are the RPMh SoC stats; the others are each DSP's
+    # own sleep stats from SMEM. Skip apss: its SMEM item (631) is past the
+    # end of the Surface's SMEM item table, and reading it trips a kernel
+    # warning (smem.c, item >= item_count) with a full backtrace every time.
     for p in sorted(glob.glob(DEBUGFS + "/qcom_stats/*")):
-        if os.path.basename(p) not in ("aosd", "cxsd", "ddr"):
+        if os.path.basename(p) in ("apss", "ddr_stats"):
             continue
         text = read(p, "")
         count = re.search(r"Count:\s*(\d+)", text)
@@ -217,7 +220,7 @@ def report(a, b, asleep):
             print(f"   {key[0]:32} {key[1]:3} {(tb - ta) / 1000:9.1f} s  "
                   f"entered {ub - ua:7}  rejected {rb - ra}")
 
-    print("\n== RPMh sleep statistics (qcom_stats)")
+    print("\n== RPMh sleep statistics (qcom_stats; DSPs that aren't running show nothing)")
     if not b["qcom"]:
         print("   none found (qcom_stats not loaded, no debugfs, or no rpmh-stats node)")
     for name in sorted(b["qcom"]):
