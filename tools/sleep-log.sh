@@ -6,7 +6,8 @@
 #   tools/sleep-log.sh --show     print the log
 #   tools/sleep-log.sh --remove   remove the logging
 #
-# A systemd system-sleep hook writes to /var/log/spx-sleep.log before each
+# A systemd system-sleep hook (in /usr/lib/systemd/system-sleep, the only
+# directory systemd runs these from) writes to /var/log/spx-sleep.log before each
 # sleep and after each wake-up, and syncs it to disk right away, so the
 # entries survive a forced restart. Each entry has the time, the battery
 # state, the kernel's sleep counters (successes, failures, the last device
@@ -19,12 +20,14 @@
 
 set -euo pipefail
 
-HOOK=/etc/systemd/system-sleep/spx-sleep-log
+HOOK=/usr/lib/systemd/system-sleep/spx-sleep-log
+# Earlier versions put it here, where systemd never runs it.
+OLD_HOOK=/etc/systemd/system-sleep/spx-sleep-log
 LOG=/var/log/spx-sleep.log
 
 case "${1:-}" in
 --remove)
-    sudo rm -f "$HOOK"
+    sudo rm -f "$HOOK" "$OLD_HOOK"
     echo 0 | sudo tee /sys/power/pm_debug_messages >/dev/null 2>&1 || :
     echo "Removed $HOOK. The log stays in $LOG (delete it with: sudo rm $LOG)."
     exit 0
@@ -41,6 +44,7 @@ case "${1:-}" in
     ;;
 esac
 
+sudo rm -f "$OLD_HOOK"
 sudo mkdir -p "$(dirname "$HOOK")"
 sudo tee "$HOOK" >/dev/null <<'HOOK_EOF'
 #!/bin/sh
@@ -96,6 +100,7 @@ wakeups() {
 sync "$LOG"
 HOOK_EOF
 sudo chmod 0755 "$HOOK"
+sudo restorecon "$HOOK" 2>/dev/null || :
 echo 1 | sudo tee /sys/power/pm_debug_messages >/dev/null 2>&1 || :
 
 echo "Installed $HOOK; it logs to $LOG."

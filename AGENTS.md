@@ -122,6 +122,9 @@ or see the hardware. So:
 - **systemd-sleep freezes `user.slice` before running system-sleep hooks.**
   Anything that has to stop user processes (PipeWire) before sleep must be a
   service ordered before `sleep.target`, not a hook.
+- **systemd runs sleep hooks only from `/usr/lib/systemd/system-sleep/`,**
+  not from `/etc/systemd/system-sleep/`. `tools/sleep-log.sh` put its hook in
+  `/etc` until Dec 2026 and never logged anything.
 - **A frozen kernel can't save its log.** For sleep hangs, use
   `echo devices > /sys/power/pm_test` to run only the drivers' sleep steps,
   and narrow down by experiment (module parameters that can be changed at
