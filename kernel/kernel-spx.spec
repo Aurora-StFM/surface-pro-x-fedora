@@ -84,6 +84,10 @@ done
 
 %changelog
 * Sat Dec 26 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
+- Video: log the result of the TrustZone firmware shutdown and the status
+  registers after a working boot, to debug the failing second boot (0045)
+
+* Sat Dec 26 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
 - Video: the Iris1 firmware dump no longer deadlocks when the firmware fails
   to boot at power-on; a second modprobe venus_core hung forever (patch 0044)
 

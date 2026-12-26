@@ -441,5 +441,10 @@ power domains, but the firmware didn't answer the boot handshake in
 same lock again, so `modprobe` hung uncancellable in D state and only a reboot
 cleared it. Kernel -36 (patch 0044) reads the queue without the lock there, so
 the next failure prints the firmware state instead of hanging. A second
-firmware boot in one power-on still fails, the same as the in-driver restart.
+firmware boot in one power-on still fails, the same as the in-driver restart. The -36 dump of the
+failed boot: TrustZone start returned 0, but cpu status 0, ctrl status 0, and
+every queue untouched (read and write 0) with no debug messages: the firmware
+never ran at all, rather than starting and failing. Kernel -37 (0045) logs
+what TrustZone's shutdown returns and the status registers after a working
+boot.
 

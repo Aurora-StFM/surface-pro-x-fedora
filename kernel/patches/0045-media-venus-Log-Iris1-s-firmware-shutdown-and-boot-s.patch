@@ -1,0 +1,51 @@
+From 6340107048801a1bc4d75e89e495816b42f90f7c Mon Sep 17 00:00:00 2001
+From: Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 19:25:04 +0100
+Subject: [PATCH] media: venus: Log Iris1's firmware shutdown and boot state
+
+A second firmware boot on Iris1 (driver reload, or the in-driver
+restart) fails: TrustZone's auth_and_reset returns 0, but the firmware
+never runs (cpu status 0, ctrl status 0, nothing in any queue or the
+debug log). To narrow this down, log what TrustZone's PAS shutdown
+returns (venus_remove() and the restart ignore it), and the status
+registers after a boot that worked, to compare with the failed one.
+---
+ drivers/media/platform/qcom/venus/firmware.c  | 4 ++++
+ drivers/media/platform/qcom/venus/hfi_venus.c | 6 ++++++
+ 2 files changed, 10 insertions(+)
+
+diff --git a/drivers/media/platform/qcom/venus/firmware.c b/drivers/media/platform/qcom/venus/firmware.c
+index edb2089a5..9835eda2b 100644
+--- a/drivers/media/platform/qcom/venus/firmware.c
++++ b/drivers/media/platform/qcom/venus/firmware.c
+@@ -292,6 +292,10 @@ int venus_shutdown(struct venus_core *core)
+ 	else
+ 		ret = venus_shutdown_no_tz(core);
+ 
++	if (IS_IRIS1(core))
++		dev_info(core->dev, "firmware shutdown: %s returned %d\n",
++			 core->use_tz ? "TrustZone" : "direct", ret);
++
+ 	return ret;
+ }
+ 
+diff --git a/drivers/media/platform/qcom/venus/hfi_venus.c b/drivers/media/platform/qcom/venus/hfi_venus.c
+index 53ac1e138..0d0a5bf84 100644
+--- a/drivers/media/platform/qcom/venus/hfi_venus.c
++++ b/drivers/media/platform/qcom/venus/hfi_venus.c
+@@ -584,6 +584,12 @@ static int venus_run(struct venus_hfi_device *hdev)
+ 
+ 	venus_hwversion(hdev);
+ 
++	if (IS_IRIS1(hdev->core))
++		dev_info(dev, "Iris1: firmware up: cpu status %#x, ctrl status %#x, intr mask %#x\n",
++			 readl(hdev->core->wrapper_base + WRAPPER_CPU_STATUS),
++			 readl(cpu_cs_base + CPU_CS_SCIACMDARG0),
++			 readl(hdev->core->wrapper_base + WRAPPER_INTR_MASK));
++
+ 	return 0;
+ }
+ 
+-- 
+2.43.0
+
