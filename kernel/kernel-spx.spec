@@ -84,6 +84,10 @@ done
 
 %changelog
 * Sat Dec 26 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
+- Video: keep the Iris1 core powered through system sleep instead of
+  failing sleep; its firmware can't be started a second time (patch 0046)
+
+* Sat Dec 26 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
 - Video: log the result of the TrustZone firmware shutdown and the status
   registers after a working boot, to debug the failing second boot (0045)
 

@@ -460,7 +460,10 @@ restart work only because it boots Linux at EL2 (through Windows'
 TrustZone: it maps the firmware through its own IOMMU stream (SID 0x2342)
 and releases the CPU reset in the wrapper (`0xe3000` bit 4) itself, after
 programming the firmware address range (`probe/video/sq2-venus-no-tz.h`).
-At EL1, as this kit boots, the firmware boots once per power-on. Still to
-test: whether it boots again after system sleep, when the MMCX rail can be
-fully off.
+At EL1, as this kit boots, the firmware boots once per power-on. System
+sleep doesn't reset it either: with support 1.29 unloading the driver before
+sleep, the load after resume failed the same way. So unloading around sleep
+can't work; kernel -38 (patch 0046) instead leaves the Iris1 core powered
+and idle through system sleep (runtime suspend's `-EBUSY` used to fail
+sleep), to be tested with the support package's video sleep service masked.
 

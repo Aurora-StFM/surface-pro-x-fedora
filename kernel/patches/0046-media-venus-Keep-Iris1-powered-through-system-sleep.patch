@@ -1,0 +1,70 @@
+From 8b814400ecab40c9db38a5fe0fe9a363d0518b31 Mon Sep 17 00:00:00 2001
+From: Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 20:41:07 +0100
+Subject: [PATCH] media: venus: Keep Iris1 powered through system sleep
+
+On the Surface Pro X (SC8180X, booted at EL1), TrustZone starts the
+Iris1 firmware once per power-on. After a PAS shutdown the next
+auth_and_reset returns 0, but the firmware never runs (CPU and control
+status stay 0), also after system sleep. Googlebook OS for the Surface
+Pro X sees the same and never asks TrustZone for a second start.
+
+Runtime suspend returns -EBUSY on Iris1 to keep the core powered, and
+pm_runtime_force_suspend() passes that on, so system sleep failed while
+the driver was loaded. Unloading the driver around sleep doesn't help:
+it can't be loaded again until a reboot.
+
+Unless the shutdown/restart experiment (iris1_power_collapse) is on,
+leave the core powered and idle through system sleep. The firmware
+still power-collapses the codec itself.
+---
+ drivers/media/platform/qcom/venus/core.c | 32 ++++++++++++++++++++++--
+ 1 file changed, 30 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/media/platform/qcom/venus/core.c b/drivers/media/platform/qcom/venus/core.c
+index 7c23d0c75..3faa1cc05 100644
+--- a/drivers/media/platform/qcom/venus/core.c
++++ b/drivers/media/platform/qcom/venus/core.c
+@@ -762,9 +762,37 @@ static __maybe_unused int venus_runtime_resume(struct device *dev)
+ 	return hfi_core_resume(core, false);
+ }
+ 
++/*
++ * Iris1 (SC8180X) booted through TrustZone starts its firmware once per
++ * power-on: after a shutdown, TrustZone's next start returns 0 but the
++ * firmware never runs, also after system sleep. So unless the experimental
++ * shutdown/restart is asked for (iris1_power_collapse), leave the core
++ * powered and idle through system sleep instead of failing it with the
++ * -EBUSY that runtime suspend returns. The firmware still power-collapses
++ * the codec itself (fw_low_power_mode).
++ */
++static __maybe_unused int venus_system_suspend(struct device *dev)
++{
++	struct venus_core *core = dev_get_drvdata(dev);
++
++	if (IS_IRIS1(core) && !venus_iris1_power_collapse)
++		return 0;
++
++	return pm_runtime_force_suspend(dev);
++}
++
++static __maybe_unused int venus_system_resume(struct device *dev)
++{
++	struct venus_core *core = dev_get_drvdata(dev);
++
++	if (IS_IRIS1(core) && !venus_iris1_power_collapse)
++		return 0;
++
++	return pm_runtime_force_resume(dev);
++}
++
+ static const struct dev_pm_ops venus_pm_ops = {
+-	SET_SYSTEM_SLEEP_PM_OPS(pm_runtime_force_suspend,
+-				pm_runtime_force_resume)
++	SET_SYSTEM_SLEEP_PM_OPS(venus_system_suspend, venus_system_resume)
+ 	SET_RUNTIME_PM_OPS(venus_runtime_suspend, venus_runtime_resume, NULL)
+ };
+ 
+-- 
+2.43.0
+
