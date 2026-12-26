@@ -10,8 +10,8 @@ takes another, and prints what changed:
 - the PSCI and cpuidle setup from the kernel log
 - time in each CPU idle state, per core type (4 small, 4 big)
 - the CPU cluster's PM domain states (cluster off, AOSS sleep)
-- RPMh sleep statistics (qcom_stats: AOSS sleep, CX collapse, DDR, and the
-  DSPs), the hardware's own record of how often and how long it slept
+- RPMh sleep statistics (qcom_stats: AOSS sleep, CX collapse, DDR), the
+  hardware's own record of how often and how long it slept
 - the interrupts and wakeup sources that fired most
 - energy used and the average power, from the battery (run on battery)
 - devices kept active by runtime PM (awake test only)
@@ -86,7 +86,12 @@ def qcom_stats():
     except OSError:
         pass
     out = {}
+    # Only the RPMh SoC stats (read from their own memory). The per-subsystem
+    # files (adsp, apss, ...) look items up in SMEM, and on the Surface that
+    # lookup trips a kernel warning with a full backtrace on every read.
     for p in sorted(glob.glob(DEBUGFS + "/qcom_stats/*")):
+        if os.path.basename(p) not in ("aosd", "cxsd", "ddr"):
+            continue
         text = read(p, "")
         count = re.search(r"Count:\s*(\d+)", text)
         acc = re.search(r"Accumulated Duration:\s*(\d+)", text)
