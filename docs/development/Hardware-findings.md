@@ -344,6 +344,10 @@ Not taken yet: their UCSI fix (0015) doesn't apply to our tree; their Venus driv
   second. So Firefox keeps the compositor redrawing at 60 Hz while nothing
   changes, and most of the wake-ups (IPIs, IRQ work, RPMh requests) come
   with those frames.
+- The 60 Hz came from one tab: with the claude.ai tab in front, GPU
+  interrupts stayed at 60/s; switching to another tab dropped them to
+  10-15/s. A web page, not the kit. For power measurements, leave a static
+  page in front or close the browser.
 
 ## Video core (hardware decoding): starting it through TrustZone
 
