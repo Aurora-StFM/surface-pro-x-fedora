@@ -479,6 +479,9 @@ and the domains stay on.
 service masked, the Surface slept for 10 min 39 s (s2idle) and VP8 and H.264
 decoded 120 of 120 frames before and after, with no timeouts. Battery drop
 over that sleep: 0.62 Wh (about 3.5 W on average, with `energy_now` from
-the SAM, which may update coarsely); still to compare with the same sleep
-without the driver loaded.
+the SAM, which may update coarsely). The same sleep without the driver
+loaded used 0.94 Wh in 12.1 min (about 4.7 W), so keeping the core powered
+costs nothing measurable. Support 1.30 drops the video sleep service. Sleep
+drawing 3.5-4.7 W at all means s2idle isn't reaching a low-power state;
+that's a separate problem.
 

@@ -150,10 +150,10 @@ working install is in [Handover](development/Handover.md).
   works at EL1 (kernel -26), and since kernel -31 the venus driver decodes
   H.264 and VP8 on the hardware (720p at about 190 frames per second), opt-in
   with `venus_core.sc8180x_experimental=1`. Still to do: VP9 (hangs), HEVC
-  and MPEG-2 (untested), power collapse (the firmware doesn't restart after
-  it, or after a shutdown and fresh TrustZone start; only unloading and
-  loading the driver restarts it, so the core stays powered while loaded and
-  support 1.29 unloads the driver around sleep), then playback in browsers
+  and MPEG-2 (untested), and restarting the firmware: through TrustZone it
+  starts once per boot, so the core stays powered while the driver is
+  loaded, also through sleep since kernel -39 (support 1.30 drops the
+  unload around sleep). Then playback in browsers
   and video players. See "Video core" in
   [Hardware findings](development/Hardware-findings.md).
 - **Cameras** and **LTE**.
