@@ -84,6 +84,10 @@ done
 
 %changelog
 * Sat Dec 26 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
+- Turn on event tracing (CONFIG_FTRACE, CONFIG_ENABLE_DEFAULT_TRACERS) to
+  find what keeps waking the CPUs at idle
+
+* Sat Dec 26 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
 - Video: keep the Iris1 power domains on through system sleep; genpd
   switched them off and reset the core (patch 0047)
 

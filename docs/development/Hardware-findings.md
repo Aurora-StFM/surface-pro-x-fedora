@@ -306,6 +306,34 @@ Kernel -24 adds two more:
 
 Not taken yet: their UCSI fix (0015) doesn't apply to our tree; their Venus driver (Iris1) starts the video firmware without TrustZone, which needs EL2.
 
+## Idle power: the deep states (26 Dec 2026, kernel -39)
+
+`tools/power-states.py --idle 300` on battery, screen on, nothing touched:
+3.6 W on average.
+
+- PSCI: the firmware supports OS-initiated mode (OSI) and refuses
+  platform-coordinated mode (`failed to set PC mode: -3`, harmless); cpuidle
+  then sets up the CPU PM domain topology in OSI mode, so Linux can ask for
+  the cluster and AOSS states.
+- Cores power down well: the small cores spent 74% of the time in
+  `cpu-sleep-0-0`, the big cores 67.5% in `cpu-sleep-1-0`.
+- The cluster almost never powers down: 0.9 s of 300 s in its two states
+  (cluster off, AOSS sleep), and more attempts rejected than entered.
+- The AOSS never slept: `qcom_stats` aosd, cxsd and ddr all at 0 since boot.
+- Wake-ups that stop the cluster from staying down (it needs all 8 cores
+  idle for over 6 ms): about 2,060 function-call IPIs/s, 495 IRQ-work
+  IPIs/s, 2,235 timer ticks/s across the cores, 479 RPMh requests/s, and the
+  GPU and display interrupts at about 60/s each, so the screen was redrawn
+  every frame while nothing changed.
+- Runtime PM keeps the GPU, GMU, display, DisplayPort controller, video core
+  and one PCIe controller active.
+- `qcom_stats`' per-subsystem files (adsp, apss, ...) trigger
+  `WARN_ON(item >= item_count)` in `qcom_smem_get()` (smem.c:693) on every
+  read: the Surface's SMEM has fewer items than the driver's table expects.
+  Harmless; the tool reads only aosd, cxsd and ddr.
+- Kernel -40 turns on event tracing so `--ipi` can name the code sending the
+  function-call IPIs.
+
 ## Video core (hardware decoding): starting it through TrustZone
 
 Research notes, Dec 2026. Nothing here is tested on our kernel yet.

@@ -21,6 +21,12 @@ Usage:
   sudo tools/power-states.py --idle 300 awake idle test, 300 s
   sudo tools/power-states.py --sleep    sleep test: suspends the Surface, wake
                                         it after 10+ minutes, report follows
+  sudo tools/power-states.py --watch 60 live view: wake-up interrupts per
+                                        second, every 2 s (close apps, turn
+                                        the screen off and watch what changes)
+  sudo tools/power-states.py --ipi 10   which kernel code sends the "function
+                                        call" interrupts (needs event tracing,
+                                        kernel 6.18.3-40 or later)
 Send the whole output back.
 """
 import glob
@@ -250,13 +256,97 @@ def report(a, b, asleep):
         print("   " + (", ".join(active) if active else "none"))
 
 
+WATCH = [  # (column title, how to find the interrupt in /proc/interrupts)
+    ("calls", lambda irq, desc: irq == "IPI1"),
+    ("irqwork", lambda irq, desc: irq == "IPI5"),
+    ("resched", lambda irq, desc: irq == "IPI0"),
+    ("timer", lambda irq, desc: desc.endswith("arch_timer")),
+    ("rsc", lambda irq, desc: desc.endswith("apps_rsc")),
+    ("gpu", lambda irq, desc: desc.endswith("gpu-irq")),
+    ("display", lambda irq, desc: desc.endswith(" msm")),
+]
+
+
+def watch(seconds):
+    """Print interrupt rates every 2 s, plus cluster power-down entries."""
+    print("Per second: function-call, IRQ-work and reschedule IPIs, timer ticks,")
+    print("RPMh requests (rsc), GPU and display interrupts, cluster power-downs.\n")
+    print("  time  " + "".join(f"{t:>9}" for t, _ in WATCH) + "  cluster  rejected")
+    prev, prev_pd, prev_t = interrupts(), genpd_states(), time.monotonic()
+    end = prev_t + seconds
+    while time.monotonic() < end:
+        time.sleep(2)
+        now, now_pd, t = interrupts(), genpd_states(), time.monotonic()
+        dt = t - prev_t
+        cols = []
+        for _, match in WATCH:
+            d = sum(c - prev.get(i, (0, ""))[0] for i, (c, desc) in now.items() if match(i, desc))
+            cols.append(f"{d / dt:9.0f}")
+        ent = rej = 0
+        for key, (_, u, r) in now_pd.items():
+            if "cluster" in key[0]:
+                _, ua, ra = prev_pd.get(key, (0, 0, 0))
+                ent += u - ua
+                rej += r - ra
+        print(f"{seconds - (end - t):6.0f}" + "".join(cols) +
+              f"{ent / dt:9.1f}{rej / dt:10.1f}", flush=True)
+        prev, prev_pd, prev_t = now, now_pd, t
+
+
+def trace_ipis(seconds):
+    """Count IPIs by the task and kernel code that sent them (tracepoints)."""
+    tr = "/sys/kernel/tracing"
+    if not os.path.isdir(tr + "/events/ipi"):
+        sys.exit("No IPI tracepoints: this kernel has no event tracing "
+                 "(kernel 6.18.3-40 or later turns it on).")
+    events = ["ipi/ipi_send_cpu", "ipi/ipi_send_cpumask"]
+
+    def put(path, value):
+        with open(f"{tr}/{path}", "w") as f:
+            f.write(value)
+
+    put("tracing_on", "0")
+    put("trace", "")
+    put("buffer_size_kb", "8192")
+    for e in events:
+        put(f"events/{e}/enable", "1")
+    print(f"Tracing IPIs for {seconds} s. Leave the Surface alone.", flush=True)
+    put("tracing_on", "1")
+    time.sleep(seconds)
+    put("tracing_on", "0")
+    for e in events:
+        put(f"events/{e}/enable", "0")
+    counts = {}
+    with open(tr + "/trace") as f:
+        for line in f:
+            m = re.match(r"\s*(.+?)-\d+\s+\[\d+\].*?ipi_send_cpu(?:mask)?: .*"
+                         r"callsite=(\S+) callback=(\S+)", line)
+            if m:
+                key = (m.group(1).strip(), m.group(2).split("+")[0], m.group(3).split("+")[0])
+                counts[key] = counts.get(key, 0) + 1
+    put("trace", "")
+    total = sum(counts.values())
+    print(f"\n== {total} IPIs sent ({total / seconds:.0f}/s), by sender, call site and callback")
+    for (comm, site, cb), n in sorted(counts.items(), key=lambda kv: -kv[1])[:20]:
+        print(f"   {n / seconds:8.1f}/s  {comm:20} {site:36} {cb}")
+
+
 def main():
     if os.geteuid() != 0:
-        sys.exit("Run with sudo: sudo tools/power-states.py [--idle SECONDS | --sleep]")
+        sys.exit("Run with sudo: sudo tools/power-states.py "
+                 "[--idle SECONDS | --sleep | --watch SECONDS | --ipi SECONDS]")
+    def arg(name, default):
+        if name not in sys.argv:
+            return None
+        i = sys.argv.index(name)
+        return int(sys.argv[i + 1]) if i + 1 < len(sys.argv) else default
+
+    if "--watch" in sys.argv:
+        return watch(arg("--watch", 60))
+    if "--ipi" in sys.argv:
+        return trace_ipis(arg("--ipi", 10))
     asleep = "--sleep" in sys.argv
-    seconds = 120
-    if "--idle" in sys.argv:
-        seconds = int(sys.argv[sys.argv.index("--idle") + 1])
+    seconds = arg("--idle", 120) or 120
 
     header()
     a = snapshot()
