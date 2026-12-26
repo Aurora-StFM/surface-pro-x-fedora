@@ -239,6 +239,7 @@ All three sensors already have Linux drivers, and they're the same sensors other
 - `TU_DEBUG=sysmem` (turnip renders without GMEM tiling) also fixes GTK 4 with Vulkan; `TU_DEBUG=noubwc` does not. So the corruption comes from turnip's GMEM/bin rendering on the a680. Worth reporting to Mesa.
 - A system-wide `GSK_RENDERER=ngl` (environment.d) was tried and taken out again: media playback stopped working at the same time (not yet confirmed as the cause).
 - Vesktop (Electron, Flatpak) shows the same kind of displaced tiles in the server banner. Not fixed by `FD_MESA_DEBUG=noubwc`/`nogmem`, `TU_DEBUG=sysmem` or `--disable-gpu-rasterization`; `--disable-gpu-compositing` fixes it but is very slow. Next to try: `--disable-features=WaylandOverlayDelegation`, `--ozone-platform=x11`.
+- **Likely cause (Dec 2026):** the kernel tells the GPU (`UCHE_GMEM_RANGE_MIN`) and Mesa (`MSM_PARAM_GMEM_BASE`) that the a680's GMEM starts at 1 MiB; on the a680 it starts at 0, like on newer Adrenos. Val Packett found this through the same turnip corruption (Mesa work item 15349). Kernel -35 adds the fix (patch 0042, via Googlebook OS for the Surface Pro X), plus patch 0043: the GPU used UBWC `highest_bank_bit` 15 where the SC8180X UBWC table (and the display) use 16, which corrupts GPU-rendered UBWC buffers shown directly on screen (boot warning `Inconclusive highest_bank_bit value: 15 (GPU) vs 16 (UBWC_CFG)`). Both untested on this kernel so far.
 
 ## Silent playback through PipeWire (24 Oct 2026)
 

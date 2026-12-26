@@ -83,6 +83,13 @@ done
 %ghost %dir /boot/dtb-%{kver}
 
 %changelog
+* Sat Dec 26 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
+- GPU: the a680's GMEM range starts at 0, not 1 MiB (patch 0042, Val
+  Packett, via Googlebook OS); likely fixes the displaced tiles in GTK 4
+  apps on turnip
+- GPU: highest_bank_bit 16 for the a680, matching the SC8180X UBWC config
+  (patch 0043, from Googlebook OS)
+
 * Sat Dec 19 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
 - Video core: power the core off and hand its codec power domains back
   when the driver is unloaded; they stayed under the stopped firmware's

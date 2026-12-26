@@ -49,8 +49,9 @@ working install is in [Handover](development/Handover.md).
 - **GTK 4 apps:** Lambda Manager 0.6 has a switch that sets
   `GSK_RENDERER=ngl` for every Flatpak app (Flatpak's global user override;
   only GTK 4 reads it). For the atomic image: ship it as the system default
-  (`/var/lib/flatpak/overrides/global`), and report the turnip GMEM
-  corruption to Mesa for the real fix.
+  (`/var/lib/flatpak/overrides/global`). The real fix is probably kernel -35
+  (patch 0042: the a680's GMEM range starts at 0); if GTK 4 draws correctly
+  with it, the workaround can go.
 - **Fresh install test:** build an image from the current kit (Fedora 45 is
   out) and follow the README from scratch on the Surface; every extra step
   needed is a bug in the kit.
