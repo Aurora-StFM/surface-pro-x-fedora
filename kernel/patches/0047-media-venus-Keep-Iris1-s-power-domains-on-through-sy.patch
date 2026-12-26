@@ -1,0 +1,84 @@
+From 9e01b5964e58d7a2af69905664a86ca685262416 Mon Sep 17 00:00:00 2001
+From: Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 21:28:18 +0100
+Subject: [PATCH] media: venus: Keep Iris1's power domains on through system
+ sleep
+
+Kernel -38 (keep Iris1 powered through system sleep) let the Surface
+Pro X sleep with the driver loaded, but after resume every session
+command timed out: the core's registers were back at their reset values
+(control status 0, interrupt mask 0x1f6 instead of the 0x1e2 the driver
+writes), so the core had lost power.
+
+The driver's system suspend leaves the core alone, but genpd switches a
+domain off at suspend_noirq once every device in it is counted as
+suspended (genpd_finish_suspend() -> genpd_sync_power_off()), whatever
+the driver did. The venus, vcodec0, vcodec1 and MMCX domain devices
+have no driver, so they always count.
+
+Mark these domain devices as syscore while Iris1 is meant to stay
+powered: the PM core skips syscore devices during system sleep, so
+genpd never counts them and leaves the domains on. Runtime PM, which
+the driver uses to power the core, is unaffected. Undone in
+core_put_v4().
+---
+ .../media/platform/qcom/venus/pm_helpers.c    | 29 +++++++++++++++++++
+ 1 file changed, 29 insertions(+)
+
+diff --git a/drivers/media/platform/qcom/venus/pm_helpers.c b/drivers/media/platform/qcom/venus/pm_helpers.c
+index 4f1d255ae..8fa5aca3a 100644
+--- a/drivers/media/platform/qcom/venus/pm_helpers.c
++++ b/drivers/media/platform/qcom/venus/pm_helpers.c
+@@ -883,6 +883,31 @@ static int venc_power_v4(struct device *dev, int on)
+ 	return ret;
+ }
+ 
++/*
++ * Iris1 keeps its core powered through system sleep (its firmware can't be
++ * started again, see venus_system_suspend()). genpd still switches a domain
++ * off at suspend_noirq once all its devices are suspended, whatever the
++ * driver did, which resets the core and kills the firmware. The PM core
++ * skips syscore devices during system sleep, so genpd never counts these
++ * domain devices as suspended and leaves the domains on. Runtime PM is
++ * unaffected.
++ */
++static void venus_iris1_pin_domains(struct venus_core *core, bool pin)
++{
++	struct dev_pm_domain_list *lists[] = { core->pmdomains, core->opp_pmdomain };
++	unsigned int i, j;
++
++	if (!IS_IRIS1(core) || venus_iris1_power_collapse)
++		return;
++
++	for (i = 0; i < ARRAY_SIZE(lists); i++) {
++		if (!lists[i])
++			continue;
++		for (j = 0; j < lists[i]->num_pds; j++)
++			dev_pm_syscore_device(lists[i]->pd_devs[j], pin);
++	}
++}
++
+ static int vcodec_domains_get(struct venus_core *core)
+ {
+ 	int ret;
+@@ -935,6 +960,8 @@ static int vcodec_domains_get(struct venus_core *core)
+ 	if (ret < 0)
+ 		return ret;
+ 
++	venus_iris1_pin_domains(core, true);
++
+ 	return 0;
+ }
+ 
+@@ -1046,6 +1073,8 @@ static int core_get_v4(struct venus_core *core)
+ 
+ static void core_put_v4(struct venus_core *core)
+ {
++	venus_iris1_pin_domains(core, false);
++
+ 	/*
+ 	 * Iris1: the core may still be powered when the driver is unbound
+ 	 * (it's kept on while loaded). Hand the codec domains back to software
+-- 
+2.43.0
+

@@ -466,4 +466,12 @@ sleep, the load after resume failed the same way. So unloading around sleep
 can't work; kernel -38 (patch 0046) instead leaves the Iris1 core powered
 and idle through system sleep (runtime suspend's `-EBUSY` used to fail
 sleep), to be tested with the support package's video sleep service masked.
+With -38 the Surface slept with the driver loaded, but after resume every
+session command timed out and the core's registers were at reset values
+(ctrl status 0, interrupt mask `0x1f6` instead of the `0x1e2` the driver
+writes): genpd switches a domain off at `suspend_noirq` once all its
+devices count as suspended, whatever the driver does, and the domain devices
+(venus, vcodec0/1, MMCX) have no driver. Kernel -39 (patch 0047) marks them
+syscore while the core is meant to stay powered, so system sleep skips them
+and the domains stay on.
 

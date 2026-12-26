@@ -84,6 +84,10 @@ done
 
 %changelog
 * Sat Dec 26 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
+- Video: keep the Iris1 power domains on through system sleep; genpd
+  switched them off and reset the core (patch 0047)
+
+* Sat Dec 26 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
 - Video: keep the Iris1 core powered through system sleep instead of
   failing sleep; its firmware can't be started a second time (patch 0046)
 
