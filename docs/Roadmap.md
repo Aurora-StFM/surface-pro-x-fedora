@@ -50,6 +50,10 @@ working install is in [Handover](development/Handover.md).
   0042-0043, GMEM range and UBWC bank bit). Left over: take the
   `GSK_RENDERER=ngl` switch out of Lambda Manager (or mark it as no longer
   needed), and don't ship it in the atomic image.
+- **Video core restarts:** at EL1 the firmware boots only once per
+  power-on (TrustZone's second start never runs it). Googlebook OS restarts
+  it by booting Linux at EL2 and starting the firmware directly. EL2 boot is
+  a larger project (it also brings KVM); see Hardware findings.
 - **Fresh install test:** build an image from the current kit (Fedora 45 is
   out) and follow the README from scratch on the Surface; every extra step
   needed is a bug in the kit.

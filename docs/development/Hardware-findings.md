@@ -448,3 +448,19 @@ never ran at all, rather than starting and failing. Kernel -37 (0045) logs
 what TrustZone's shutdown returns and the status registers after a working
 boot.
 
+**Kernel -37 results (Dec 26):** a working boot shows cpu status `0x1` and
+ctrl status `0x40000001` (init done). TrustZone's shutdown returns 0, and the
+next start returns 0 too, but the firmware never runs (both registers 0). The
+same with `fw_low_power_mode=0`, so handing the codec domains to the firmware
+isn't the cause. Googlebook OS for the Surface Pro X sees the same: its
+TrustZone path keeps the core running and never asks for a second start ("Do
+not repeat the known-failing second start"). Its 5-second idle shutdown and
+restart work only because it boots Linux at EL2 (through Windows'
+`tcblaunch.exe`) and starts the firmware directly instead of through
+TrustZone: it maps the firmware through its own IOMMU stream (SID 0x2342)
+and releases the CPU reset in the wrapper (`0xe3000` bit 4) itself, after
+programming the firmware address range (`probe/video/sq2-venus-no-tz.h`).
+At EL1, as this kit boots, the firmware boots once per power-on. Still to
+test: whether it boots again after system sleep, when the MMCX rail can be
+fully off.
+
