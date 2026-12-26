@@ -475,3 +475,10 @@ devices count as suspended, whatever the driver does, and the domain devices
 syscore while the core is meant to stay powered, so system sleep skips them
 and the domains stay on.
 
+**Kernel -39 works (Dec 26):** with the driver loaded and the video sleep
+service masked, the Surface slept for 10 min 39 s (s2idle) and VP8 and H.264
+decoded 120 of 120 frames before and after, with no timeouts. Battery drop
+over that sleep: 0.62 Wh (about 3.5 W on average, with `energy_now` from
+the SAM, which may update coarsely); still to compare with the same sleep
+without the driver loaded.
+
