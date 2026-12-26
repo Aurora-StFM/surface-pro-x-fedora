@@ -352,6 +352,14 @@ Not taken yet: their UCSI fix (0015) doesn't apply to our tree; their Venus driv
   Still active: the GCC and video clock controllers, PCIe (NVMe) and the
   video core (kept powered since kernel -39). Remaining wake-ups: about 300
   function-call IPIs/s and about 50 NVMe interrupts/s (Firefox was open).
+- Screen off, video core not loaded, Firefox closed, 300 s: about 1.7 W
+  (coarse). Cluster in S1 for 257 s; function-call IPIs down to 49/s, RPMh
+  requests 2.6/s. Still `aosd`, `cxsd`, `ddr` at 0. DSP stats: `slpi` asleep
+  the whole time (and 1,192 sleeps since boot), `adsp` and `cdsp` not running
+  (audio not started; no CDSP firmware), `modem` 0 sleeps since boot. The
+  WCN3990 Wi-Fi firmware runs on the modem subsystem, so with Wi-Fi on the
+  modem never sleeps, and the AOSS can't sleep while any subsystem is awake.
+  Only GCC and PCIe (NVMe) stay runtime-active.
 - The 60 Hz came from one tab: with the claude.ai tab in front, GPU
   interrupts stayed at 60/s; switching to another tab dropped them to
   10-15/s. A web page, not the kit. For power measurements, leave a static
