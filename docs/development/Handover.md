@@ -43,10 +43,9 @@ lux_coef default 27400) · 0011 tabletsw: KIP "book" state keeps the previous mo
   `tools/setup-sensors.sh`), Spotify in Firefox (Widevine), FEX for x86 apps.
 - **Audio still started by hand** after boot: `~/start-audio.sh`
   (tools/start-audio.sh). The user wants to wait with autostart.
-- **GTK4 apps:** turnip GMEM corruption; per-app `GSK_RENDERER=ngl` (e.g.
-  Riff flatpak override). System-wide variant was removed (suspected of
-  breaking playback). Vesktop glitches remain (only --disable-gpu-compositing
-  helps, too slow).
+- **GTK4 apps and Vesktop:** fixed in kernel -35 (GMEM range starts at 0 on
+  the a680, patch 0042; UBWC bank bit, 0043). No overrides needed; remove
+  any old per-app `GSK_RENDERER=ngl` Flatpak overrides.
 
 ## Open work
 

@@ -46,12 +46,10 @@ working install is in [Handover](development/Handover.md).
 - **FEX** (x86 apps): `dnf install fex-emu fex-emu-utils`, removing
   `qemu-user-static` and `binfmt-dispatcher`, and `~/.fex-emu/Config.json`
   with the GL and Vulkan thunks. Turn this into `tools/setup-fex.sh`.
-- **GTK 4 apps:** Lambda Manager 0.6 has a switch that sets
-  `GSK_RENDERER=ngl` for every Flatpak app (Flatpak's global user override;
-  only GTK 4 reads it). For the atomic image: ship it as the system default
-  (`/var/lib/flatpak/overrides/global`). The real fix is probably kernel -35
-  (patch 0042: the a680's GMEM range starts at 0); if GTK 4 draws correctly
-  with it, the workaround can go.
+- **Done: GTK 4 and Vesktop rendering** fixed by kernel -35 (patches
+  0042-0043, GMEM range and UBWC bank bit). Left over: take the
+  `GSK_RENDERER=ngl` switch out of Lambda Manager (or mark it as no longer
+  needed), and don't ship it in the atomic image.
 - **Fresh install test:** build an image from the current kit (Fedora 45 is
   out) and follow the README from scratch on the Surface; every extra step
   needed is a bug in the kit.
@@ -93,8 +91,6 @@ working install is in [Handover](development/Handover.md).
   crash itself is still open.
 - **Spotify x86 under FEX:** shows "Page Unresponsive"; try `--no-sandbox
   --no-zygote`, then a launcher and menu entry.
-- **Vesktop glitches** (only `--disable-gpu-compositing` helps, too slow), and
-  report the turnip GMEM corruption to Mesa.
 - **Long sleeps hang:** kernel -23 adds six s2idle fixes from Googlebook OS
   for the Surface Pro X (patches 0023-0028, see Hardware findings); to be
   tested overnight with `tools/sleep-log.sh` installed. Earlier notes:
