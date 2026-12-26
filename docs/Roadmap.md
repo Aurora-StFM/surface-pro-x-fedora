@@ -190,7 +190,9 @@ working install is in [Handover](development/Handover.md).
   confirmed on the Surface; see [Power profiles](hardware/Power.md). Still
   to do: Lambda Manager's Performance page as one Windows-style slider
   (Best battery / Balanced / Best performance), and lowering idle power
-  (5.5-6 W with the screen on).
+  (5.5-6 W with the screen on, and 3.5-4.7 W asleep, so s2idle doesn't
+  reach a low-power state). `tools/power-states.py` shows which CPU idle,
+  cluster and AOSS sleep states are reached, awake and asleep.
 - **Lambda Manager.** A settings and status app for the Surface Pro X, laid
   out like Microsoft's Surface app on Windows, plus the kit's own controls
   (in the spirit of ROG Control Center for ASUS laptops). Started 13 Dec 2026
