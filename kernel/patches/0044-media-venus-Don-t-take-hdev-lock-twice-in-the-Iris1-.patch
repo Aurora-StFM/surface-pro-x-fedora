@@ -1,0 +1,84 @@
+From 33e16ec5480a19f6d1a000a861e1a03663d08ed5 Mon Sep 17 00:00:00 2001
+From: Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 19:21:01 +0100
+Subject: [PATCH] media: venus: Don't take hdev->lock twice in the Iris1 dump
+
+When the firmware doesn't come back up at power-on, venus_run() dumps
+the firmware state. venus_run() is only reached from venus_resume(),
+which holds hdev->lock, and the dump reads the debug queue with
+venus_iface_dbgq_read(), which takes hdev->lock again. Kernel mutexes
+aren't recursive, so the task deadlocks on itself in uninterruptible
+sleep: on the Surface Pro X, a second "modprobe venus_core" hung in
+venus_probe -> hfi_core_resume -> venus_resume -> venus_run ->
+venus_iris1_dump for over 20 minutes and couldn't be killed.
+
+Let the caller say whether it holds the lock, and use the _nolock
+reader from venus_run().
+---
+ drivers/media/platform/qcom/venus/hfi_venus.c | 21 +++++++++++++------
+ 1 file changed, 15 insertions(+), 6 deletions(-)
+
+diff --git a/drivers/media/platform/qcom/venus/hfi_venus.c b/drivers/media/platform/qcom/venus/hfi_venus.c
+index 0c682cff7..53ac1e138 100644
+--- a/drivers/media/platform/qcom/venus/hfi_venus.c
++++ b/drivers/media/platform/qcom/venus/hfi_venus.c
+@@ -541,7 +541,8 @@ static u32 venus_hwversion(struct venus_hfi_device *hdev)
+ 	return major;
+ }
+ 
+-static void venus_iris1_dump(struct venus_core *core, const char *why);
++static void __venus_iris1_dump(struct venus_core *core, const char *why,
++			       bool locked);
+ 
+ static int venus_run(struct venus_hfi_device *hdev)
+ {
+@@ -576,7 +577,8 @@ static int venus_run(struct venus_hfi_device *hdev)
+ 	ret = venus_boot_core(hdev);
+ 	if (ret) {
+ 		dev_err(dev, "failed to reset venus core\n");
+-		venus_iris1_dump(hdev->core, "firmware didn't restart");
++		/* Called from venus_resume(), which holds hdev->lock. */
++		__venus_iris1_dump(hdev->core, "firmware didn't restart", true);
+ 		return ret;
+ 	}
+ 
+@@ -1043,9 +1045,11 @@ static void venus_flush_debug_queue(struct venus_hfi_device *hdev)
+  * Iris1 bring-up: print what the firmware has said and done. Shows the
+  * status registers, whether it consumed our commands (command queue read
+  * index vs write index) and answered (message queue), its debug messages,
+- * and its failure reason (SFR), if any.
++ * and its failure reason (SFR), if any. @locked: the caller holds
++ * hdev->lock (reading the debug queue takes it otherwise).
+  */
+-static void venus_iris1_dump(struct venus_core *core, const char *why)
++static void __venus_iris1_dump(struct venus_core *core, const char *why,
++			       bool locked)
+ {
+ 	struct venus_hfi_device *hdev = to_hfi_priv(core);
+ 	struct device *dev = core->dev;
+@@ -1071,8 +1075,8 @@ static void venus_iris1_dump(struct venus_core *core, const char *why)
+ 			 qhdr->status, qhdr->read_idx, qhdr->write_idx, qhdr->rx_req, qhdr->tx_req);
+ 	}
+ 
+-	/* venus_iface_dbgq_read() takes hdev->lock itself. */
+-	while (n < 64 && !venus_iface_dbgq_read(hdev, packet)) {
++	while (n < 64 && !(locked ? venus_iface_dbgq_read_nolock(hdev, packet) :
++				    venus_iface_dbgq_read(hdev, packet))) {
+ 		struct hfi_msg_sys_debug_pkt *pkt = packet;
+ 
+ 		n++;
+@@ -1097,6 +1101,11 @@ static void venus_iris1_dump(struct venus_core *core, const char *why)
+ 	}
+ }
+ 
++static void venus_iris1_dump(struct venus_core *core, const char *why)
++{
++	__venus_iris1_dump(core, why, false);
++}
++
+ static int venus_prepare_power_collapse(struct venus_hfi_device *hdev,
+ 					bool wait)
+ {
+-- 
+2.43.0
+

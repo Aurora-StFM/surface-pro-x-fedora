@@ -84,6 +84,10 @@ done
 
 %changelog
 * Sat Dec 26 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
+- Video: the Iris1 firmware dump no longer deadlocks when the firmware fails
+  to boot at power-on; a second modprobe venus_core hung forever (patch 0044)
+
+* Sat Dec 26 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
 - GPU: the a680's GMEM range starts at 0, not 1 MiB (patch 0042, Val
   Packett, via Googlebook OS); likely fixes the displaced tiles in GTK 4
   apps on turnip

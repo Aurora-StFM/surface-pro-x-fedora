@@ -433,3 +433,13 @@ again, and the clocks stayed on. Kernel -34 (patch 0041) powers the core off
 on unbind, hands the domains back, and takes back domains left in hardware
 mode at the next probe.
 
+**Kernel -35 reload loop (Dec 26):** the first unload and load worked (VP8 and
+H.264 decoded). The second load got past `core_power_v4()`, so 0041 fixed the
+power domains, but the firmware didn't answer the boot handshake in
+`venus_run()`. The dump that follows then deadlocked: `venus_run()` runs under
+`hdev->lock` (from `venus_resume()`) and the dump's debug-queue read took the
+same lock again, so `modprobe` hung uncancellable in D state and only a reboot
+cleared it. Kernel -36 (patch 0044) reads the queue without the lock there, so
+the next failure prints the firmware state instead of hanging. A second
+firmware boot in one power-on still fails, the same as the in-driver restart.
+
