@@ -342,7 +342,10 @@ def main():
         return int(sys.argv[i + 1]) if i + 1 < len(sys.argv) else default
 
     if "--watch" in sys.argv:
-        return watch(arg("--watch", 60))
+        try:
+            return watch(arg("--watch", 60))
+        except KeyboardInterrupt:
+            return None
     if "--ipi" in sys.argv:
         return trace_ipis(arg("--ipi", 10))
     asleep = "--sleep" in sys.argv

@@ -333,6 +333,17 @@ Not taken yet: their UCSI fix (0015) doesn't apply to our tree; their Venus driv
   Harmless; the tool reads only aosd, cxsd and ddr.
 - Kernel -40 turns on event tracing so `--ipi` can name the code sending the
   function-call IPIs.
+- `--watch` (per second, only Firefox and a terminal open): screen on,
+  about 2,000 function-call IPIs, 400 IRQ-work IPIs, 400 RPMh requests,
+  GPU and display at 60 (a full redraw every frame), cluster entered about
+  12 times and rejected about 40. With the screen off (`kscreen-doctor
+  --dpms off`): 30-400 function-call IPIs, under 60 RPMh requests, GPU and
+  display at 0, cluster entered 20-30 times. With Firefox closed and the
+  screen on: GPU and display at 2-4, function-call IPIs 130-370, cluster
+  entered about 25 times; opening Firefox again brought back 60 redraws a
+  second. So Firefox keeps the compositor redrawing at 60 Hz while nothing
+  changes, and most of the wake-ups (IPIs, IRQ work, RPMh requests) come
+  with those frames.
 
 ## Video core (hardware decoding): starting it through TrustZone
 
