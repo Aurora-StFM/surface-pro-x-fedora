@@ -11,8 +11,9 @@
 #   B. modem processor stopped as well
 #
 # and prints the sleep counters of each. At the end (also on Ctrl+C) it
-# starts the modem again and turns Wi-Fi back on. If Wi-Fi doesn't come back,
-# reboot.
+# starts the modem again and turns Wi-Fi back on, but the Wi-Fi driver
+# (ath10k_snoc) doesn't recover from a modem restart: Wi-Fi only comes back
+# after a reboot (Dec 2026). Test A alone (Wi-Fi radio off) is harmless.
 #
 # Run it from the kit folder, in a terminal in your desktop session (it turns
 # the screen off and on with kscreen-doctor), on battery:
@@ -51,7 +52,7 @@ restore() {
     fi
     echo "== turning Wi-Fi back on"
     nmcli radio wifi on
-    echo "   (it reconnects within about 30 s; if not, reboot)"
+    echo "   (if the modem was stopped, Wi-Fi only comes back after a reboot)"
 }
 trap restore EXIT
 trap 'exit 130' INT TERM
@@ -65,7 +66,7 @@ measure() {  # $1 = test name, $2 = report file
     kscreen-doctor --dpms on >/dev/null 2>&1
     echo "   $1 result:"
     grep -E '^   (aosd|cxsd|ddr|modem|slpi|adsp|cdsp)' "$2" | sed 's/^/  /'
-    grep -E 'average|not on battery' "$2" | sed 's/^/  /'
+    grep -E '^   used|not on battery' "$2" | sed 's/^/  /'
 }
 
 echo "== modem processor: $modem ($(cat "$modem/name"), $(cat "$modem/state"))"
@@ -81,7 +82,7 @@ sleep 5
 measure "test A" "$OUT/a-wifi-off.txt"
 
 echo
-echo "== test B: modem processor stopped too"
+echo "== test B: modem processor stopped too (Wi-Fi needs a reboot afterwards)"
 echo stop | sudo tee "$modem/state" >/dev/null
 sleep 5
 echo "   modem state: $(cat "$modem/state")"

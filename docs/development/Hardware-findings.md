@@ -360,6 +360,14 @@ Not taken yet: their UCSI fix (0015) doesn't apply to our tree; their Venus driv
   WCN3990 Wi-Fi firmware runs on the modem subsystem, so with Wi-Fi on the
   modem never sleeps, and the AOSS can't sleep while any subsystem is awake.
   Only GCC and PCIe (NVMe) stay runtime-active.
+- `tools/modem-sleep-test.sh` (screen off, 2 min each): with the Wi-Fi
+  radio off, and again with the modem processor stopped, `aosd`, `cxsd` and
+  `ddr` stayed at 0. The modem isn't what keeps the AOSS awake (its counter
+  went from 0 to 2 when it stopped, so the SMEM counters do update). Wi-Fi
+  power saving was on. Restarting the modem leaves ath10k_snoc without
+  Wi-Fi until a reboot. Left awake: GCC (a runtime-PM device that holds a CX
+  vote since patch 0024) and the PCIe controller for the NVMe drive, both of
+  which normally only let go in system sleep.
 - The 60 Hz came from one tab: with the claude.ai tab in front, GPU
   interrupts stayed at 60/s; switching to another tab dropped them to
   10-15/s. A web page, not the kit. For power measurements, leave a static
