@@ -27,7 +27,7 @@ SECONDS_PER_TEST=120
 modem=""
 for r in /sys/class/remoteproc/remoteproc*; do
     case "$(cat "$r/name" 2>/dev/null)" in
-        *mpss*|*4080000*) modem=$r ;;
+        modem|*mpss*|*4080000*) modem=$r ;;
     esac
 done
 if [ -z "$modem" ]; then
