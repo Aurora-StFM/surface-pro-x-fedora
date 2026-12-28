@@ -425,6 +425,21 @@ Not taken yet: their UCSI fix (0015) doesn't apply to our tree; their Venus driv
   `aosd`/`cxsd`/`ddr` staying at 0. Test: `fw_devlink.sync_state=timeout
   deferred_probe_timeout=60` on the kernel command line forces every pending
   `sync_state` after 60 s.
+- Result (28 Dec, kernel -39): "Timed out. Forcing sync_state()" for GCC,
+  the GPU and video clock controllers, all four interconnects and rpmhpd,
+  70 s after boot; audio still starts (the sound card is still deferred at
+  the timeout but keeps retrying). The INT_MAX interconnect votes are gone,
+  and the UFS GDSCs switched off. s2idle from 60%: 0.66 W (was 1.49 W from
+  75%). Screen-off idle: 1.20 W. `aosd`/`cxsd`/`ddr` still 0. Left on:
+  `pcie_0/1/3_gdsc`, because `gcc-sc8180x.c` marks every PCIe GDSC
+  `ALWAYS_ON` (genpd then never powers them off); patch 0048 (-41) drops the
+  flag from 0, 1 and 3. Also left: the clocks `clk_ignore_unused` keeps (UFS
+  AXI/ICE/UniPro at 300 MHz, QSPI 150 MHz, SDCC2 100 MHz, QUP wrap1 SE4
+  192 MHz, the PCIe 0/1/3 refgen and clkref clocks). And the NVMe's PCIe 2:
+  `qcom_pcie_suspend_noirq()` keeps a controller with a link up powered in
+  L0/L1 through s2idle by design (only its bus vote drops to 1 kB/s), so
+  `pcie_2_gdsc` stays on under CX. The USB controllers' 1 GB/s votes are
+  dropped in suspend (`dwc3_qcom_suspend()`).
 - The 60 Hz came from one tab: with the claude.ai tab in front, GPU
   interrupts stayed at 60/s; switching to another tab dropped them to
   10-15/s. A web page, not the kit. For power measurements, leave a static
