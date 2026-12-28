@@ -84,6 +84,10 @@ done
 
 %changelog
 * Mon Dec 28 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
+- Add the clk_unused_debug= boot option, which shows each unused clock on
+  screen before switching it off (patch 0051)
+
+* Mon Dec 28 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
 - Add the clk_keep_unused= boot option, to find the clocks the firmware
   needs so clk_ignore_unused can go (patch 0050)
 

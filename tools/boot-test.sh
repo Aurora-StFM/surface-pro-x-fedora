@@ -11,8 +11,9 @@
 #   sudo tools/boot-test.sh --clean                        (delete test entries)
 #
 # --clk-keep removes clk_ignore_unused, rhgb and quiet, and adds
-# clk_keep_unused=<clocks> plus the clock trace on screen, for finding the
-# clocks the firmware needs (kernel -43 or later).
+# clk_keep_unused=<clocks> and clk_unused_debug=150 (each clock's name on
+# screen before it is switched off), for finding the clocks the firmware
+# needs (kernel -44 or later).
 #
 # Then reboot (sudo reboot). The test entry stays in the GRUB menu (at the
 # bottom) until --clean or the next test, but is never the default.
@@ -32,7 +33,7 @@ while [ $# -gt 0 ]; do
         --remove) remove+=("$2"); shift 2 ;;
         --clk-keep)
             remove+=(clk_ignore_unused rhgb quiet)
-            add+=("clk_keep_unused=$2" trace_event=clk:clk_disable_complete tp_printk ignore_loglevel)
+            add+=("clk_keep_unused=$2" clk_unused_debug=150 ignore_loglevel)
             shift 2 ;;
         --clean) clean=1; shift ;;
         -h|--help) sed -n '2,20p' "$0"; exit 0 ;;

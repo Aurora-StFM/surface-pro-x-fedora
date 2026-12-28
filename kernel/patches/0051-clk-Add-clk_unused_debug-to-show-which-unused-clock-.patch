@@ -1,0 +1,86 @@
+From c761b1273a21ba0b652258cd7f10e2bbc25a6cdc Mon Sep 17 00:00:00 2001
+From: Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 21:39:34 +0100
+Subject: [PATCH] clk: Add clk_unused_debug= to show which unused clock freezes
+ boot
+
+On the Surface Pro X, switching off some clock the boot firmware left
+running freezes the whole machine before the framebuffer console has drawn
+anything, so the clock trace never reaches the screen.
+
+clk_unused_debug=<ms> prints each running clock's name at emergency level
+before the disable-unused pass switches it off (or unprepares it), then
+waits <ms> so the console catches up. The last name on the screen is the
+clock that froze the machine.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ drivers/clk/clk.c | 31 +++++++++++++++++++++++++++++++
+ 1 file changed, 31 insertions(+)
+
+diff --git a/drivers/clk/clk.c b/drivers/clk/clk.c
+index e01d78baa..e921b9c42 100644
+--- a/drivers/clk/clk.c
++++ b/drivers/clk/clk.c
+@@ -7,6 +7,7 @@
+  */
+ 
+ #include <linux/clk/clk-conf.h>
++#include <linux/delay.h>
+ #include <linux/clkdev.h>
+ #include <linux/clk.h>
+ #include <linux/clk-provider.h>
+@@ -1478,6 +1479,30 @@ static bool __init clk_keep_unused(struct clk_core *core)
+ 	return false;
+ }
+ 
++static unsigned int clk_unused_debug_ms __initdata;
++
++/*
++ * clk_unused_debug=<ms>: print each clock's name on the console before the
++ * disable-unused pass touches it, then wait <ms> so a slow framebuffer
++ * console has drawn the line. If switching a clock off freezes the machine,
++ * the last name on the screen is that clock.
++ */
++static int __init clk_unused_debug_setup(char *s)
++{
++	if (kstrtouint(s, 0, &clk_unused_debug_ms))
++		clk_unused_debug_ms = 100;
++	return 1;
++}
++__setup("clk_unused_debug=", clk_unused_debug_setup);
++
++static void __init clk_unused_debug(const char *what, struct clk_core *core)
++{
++	if (!clk_unused_debug_ms)
++		return;
++	pr_emerg("clk: %s %s\n", what, core->name);
++	mdelay(clk_unused_debug_ms);
++}
++
+ static void __init clk_unprepare_unused_subtree(struct clk_core *core)
+ {
+ 	struct clk_core *child;
+@@ -1497,6 +1522,7 @@ static void __init clk_unprepare_unused_subtree(struct clk_core *core)
+ 		return;
+ 
+ 	if (clk_core_is_prepared(core)) {
++		clk_unused_debug("unprepare", core);
+ 		trace_clk_unprepare(core);
+ 		if (core->ops->unprepare_unused)
+ 			core->ops->unprepare_unused(core->hw);
+@@ -1519,6 +1545,11 @@ static void __init clk_disable_unused_subtree(struct clk_core *core)
+ 	if (core->flags & CLK_OPS_PARENT_ENABLE)
+ 		clk_core_prepare_enable(core->parent);
+ 
++	if (clk_unused_debug_ms && !core->enable_count &&
++	    !(core->flags & CLK_IGNORE_UNUSED) && !clk_keep_unused(core) &&
++	    clk_core_is_enabled(core))
++		clk_unused_debug("disable", core);
++
+ 	flags = clk_enable_lock();
+ 
+ 	if (core->enable_count)
+-- 
+2.43.0
+
