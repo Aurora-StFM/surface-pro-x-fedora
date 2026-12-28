@@ -7,11 +7,15 @@
 # userdata. Its system finds them by name, and on first boot it grows
 # userdata up to the next partition or the end of the disk. This script
 # copies the five into space taken from the end of Fedora's partition and
-# adds a "Googlebook OS" entry to Fedora's GRUB menu that starts its GRUB.
+# adds a "Googlebook OS" UEFI boot entry for its own GRUB (not in the boot
+# order: start it once with efibootmgr --bootnext, or from the Surface's
+# UEFI menu). Fedora's GRUB can't start it: it is built without chainloader.
 #
 #   sudo tools/googlebook-side.sh status
 #   sudo tools/googlebook-side.sh shrink  [--size GIB] [--yes]   # make room (default 32 GiB)
 #   sudo tools/googlebook-side.sh install IMAGE.img[.gz] [--yes]
+#   sudo tools/googlebook-side.sh uefi    [--yes]                # (re)create the UEFI entry
+#   sudo tools/googlebook-side.sh next                           # boot it once, on the next restart
 #   sudo tools/googlebook-side.sh remove  [--yes]                # delete it, give the space back
 #
 # Without --yes every step only prints what it would do. Fedora's btrfs is
@@ -34,7 +38,7 @@ while [ $# -gt 0 ]; do
         --yes) yes=1; shift ;;
         --size) size_mib=$(( $2 * 1024 )); shift 2 ;;
         --size-mib) size_mib="$2"; shift 2 ;;   # for testing
-        -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
         -*) echo "unknown option $1" >&2; exit 2 ;;
         *) image="$1"; shift ;;
     esac
@@ -48,7 +52,7 @@ run() {
     return 0
 }
 [ "$(id -u)" -eq 0 ] || die "run with sudo"
-for c in sfdisk partx resizepart btrfs python3 blkid; do command -v "$c" >/dev/null || die "missing $c"; done
+for c in sfdisk partx resizepart btrfs python3 blkid efibootmgr; do command -v "$c" >/dev/null || die "missing $c"; done
 
 part() { case "$DISK" in *[0-9]) echo "${DISK}p$1" ;; *) echo "$DISK$1" ;; esac; }
 
@@ -86,8 +90,35 @@ show_status() {
     echo "btrfs on $ROOT_MNT:"
     btrfs filesystem usage -b "$ROOT_MNT" | awk '/Device size:|Used:/ { printf "  %s %.2f GiB\n", $1 " " $2, $NF / 1073741824 }' | head -3
     if [ -n "$(gb_parts)" ]; then echo "Googlebook OS partitions:"; gb_parts | awk '{ print "  " $1 " " $5 }'; fi
-    [ -f "$GRUB_DIR/custom.cfg" ] && grep -q "$MARK" "$GRUB_DIR/custom.cfg" && echo "GRUB entry: $GRUB_DIR/custom.cfg"
+    [ -f "$GRUB_DIR/custom.cfg" ] && grep -q "$MARK" "$GRUB_DIR/custom.cfg" && echo "Old GRUB entry (doesn't work): $GRUB_DIR/custom.cfg"
+    local n; n="$(uefi_num)"; [ -n "$n" ] && echo "UEFI entry: Boot$n \"$LABEL\""
     return 0
+}
+
+LABEL="Googlebook OS"
+uefi_num() { efibootmgr | sed -n "s/^Boot\([0-9A-Fa-f]\{4\}\)\*\{0,1\} \+$LABEL\s*$/\1/p; s/^Boot\([0-9A-Fa-f]\{4\}\)\*\{0,1\} \+$LABEL\s.*/\1/p" | head -1; }
+
+# A UEFI entry for Googlebook's GRUB on its SQ2PROBE partition. -C creates it
+# without putting it in BootOrder, so Fedora stays the default.
+make_uefi_entry() {
+    local esp_num; esp_num="$(gb_parts | awk '$5 == "SQ2PROBE" { print $1 }')"
+    [ -n "$esp_num" ] || die "no SQ2PROBE partition"
+    local old; old="$(uefi_num)"
+    [ -n "$old" ] && run efibootmgr -q -b "$old" -B
+    run efibootmgr -q -C -d "$DISK" -p "$esp_num" -L "$LABEL" -l '\EFI\BOOT\BOOTAA64.EFI'
+    if [ "$yes" -eq 1 ]; then
+        local n; n="$(uefi_num)"
+        [ -n "$n" ] || die "the UEFI entry wasn't created"
+        echo "UEFI entry Boot$n \"$LABEL\" (not in the boot order; Fedora stays the default)."
+        echo "Boot it once with: sudo tools/googlebook-side.sh next && sudo reboot"
+    fi
+}
+
+# Earlier versions put a GRUB entry in custom.cfg; Fedora's GRUB can't run it.
+drop_grub_entry() {
+    if [ -f "$GRUB_DIR/custom.cfg" ] && grep -q "$MARK" "$GRUB_DIR/custom.cfg"; then
+        run rm -f "$GRUB_DIR/custom.cfg"
+    fi
 }
 
 # Resize the root partition to $1 sectors: the table first, then the
@@ -176,32 +207,29 @@ install)
             say "$dst (${NAMES[$i]}) verified"
         fi
     done
-    esp="$(part $((first_new + 3)))"
+    echo
+    make_uefi_entry
     if [ "$yes" -eq 1 ]; then
-        uuid="$(blkid -s UUID -o value "$esp")"
-        [ -n "$uuid" ] || die "no filesystem ID on $esp"
-        grep -q custom.cfg "$GRUB_DIR/grub.cfg" 2>/dev/null || echo "  warning: $GRUB_DIR/grub.cfg doesn't load custom.cfg; the menu entry won't show" >&2
-        if [ -f "$GRUB_DIR/custom.cfg" ] && ! grep -q "$MARK" "$GRUB_DIR/custom.cfg"; then
-            die "$GRUB_DIR/custom.cfg exists already; add the entry yourself"
-        fi
-        cat > "$GRUB_DIR/custom.cfg" <<EOF
-$MARK: Googlebook OS on $esp; 'googlebook-side.sh remove' deletes this file.
-menuentry 'Googlebook OS' --id googlebook {
-    insmod part_gpt
-    insmod fat
-    search --no-floppy --fs-uuid --set=root $uuid
-    chainloader /EFI/BOOT/BOOTAA64.EFI
-}
-EOF
         echo
         show_status
         echo
-        echo "Done. Unplug the Googlebook OS USB stick, then pick 'Googlebook OS' in the GRUB menu,"
-        echo "or boot it once with: sudo grub2-reboot googlebook && sudo reboot"
+        echo "Done. Unplug the Googlebook OS USB stick first: it has the same partition names."
     else
-        echo "  + write $GRUB_DIR/custom.cfg with a 'Googlebook OS' entry (chainloads its GRUB)"
         echo "Dry run. Add --yes to do it."
     fi
+    ;;
+
+uefi)
+    [ -n "$(gb_parts)" ] || die "no Googlebook OS partitions on $DISK"
+    make_uefi_entry
+    drop_grub_entry
+    [ "$yes" -eq 1 ] || echo "Dry run. Add --yes to do it."
+    ;;
+
+next)
+    n="$(uefi_num)"; [ -n "$n" ] || die "no \"$LABEL\" UEFI entry (run: uefi --yes)"
+    efibootmgr -q -n "$n"
+    echo "The next restart starts Googlebook OS (Boot$n) once; the one after that is Fedora again."
     ;;
 
 remove)
@@ -230,11 +258,10 @@ remove)
     set_root_size "$new"
     devid="$(btrfs filesystem show --raw "$ROOT_MNT" | awk '$1 == "devid" { print $2; exit }')"
     run btrfs filesystem resize "$devid:max" "$ROOT_MNT"
-    if [ -f "$GRUB_DIR/custom.cfg" ] && grep -q "$MARK" "$GRUB_DIR/custom.cfg"; then
-        run rm -f "$GRUB_DIR/custom.cfg"
-    fi
+    drop_grub_entry
+    n="$(uefi_num)"; [ -n "$n" ] && run efibootmgr -q -b "$n" -B
     [ "$yes" -eq 1 ] && { echo; show_status; } || echo "Dry run. Add --yes to do it."
     ;;
 
-*) sed -n '2,21p' "$0"; exit 2 ;;
+*) sed -n '2,25p' "$0"; exit 2 ;;
 esac
