@@ -1,0 +1,53 @@
+From 0dfe439d9232f140a1976630736c41721571f102 Mon Sep 17 00:00:00 2001
+From: Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 18:41:04 +0100
+Subject: [PATCH] clk: qcom: gcc-sc8180x: Let unused PCIe GDSCs power off
+
+pcie_0, pcie_1 and pcie_3_gdsc carry ALWAYS_ON, which makes genpd keep
+them on for good, even with no device in them. The Surface Pro X only
+uses PCIe 2 (the NVMe drive); with the other three left on, CX can't
+collapse and the AOSS never sleeps (qcom_stats aosd and cxsd stay at 0).
+
+Without the flag they still start out on (boot-on domains stay on until
+the GCC's sync_state), then genpd switches them off. pcie_2_gdsc keeps
+the flag.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ drivers/clk/qcom/gcc-sc8180x.c | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/clk/qcom/gcc-sc8180x.c b/drivers/clk/qcom/gcc-sc8180x.c
+index 1309f0855..ad837cf5e 100644
+--- a/drivers/clk/qcom/gcc-sc8180x.c
++++ b/drivers/clk/qcom/gcc-sc8180x.c
+@@ -4200,7 +4200,7 @@ static struct gdsc pcie_0_gdsc = {
+ 		.name = "pcie_0_gdsc",
+ 	},
+ 	.pwrsts = PWRSTS_OFF_ON,
+-	.flags = POLL_CFG_GDSCR | ALWAYS_ON,
++	.flags = POLL_CFG_GDSCR,
+ };
+ 
+ static struct gdsc ufs_card_gdsc = {
+@@ -4227,7 +4227,7 @@ static struct gdsc pcie_1_gdsc = {
+ 		.name = "pcie_1_gdsc",
+ 	},
+ 	.pwrsts = PWRSTS_OFF_ON,
+-	.flags = POLL_CFG_GDSCR | ALWAYS_ON,
++	.flags = POLL_CFG_GDSCR,
+ };
+ 
+ static struct gdsc pcie_2_gdsc = {
+@@ -4254,7 +4254,7 @@ static struct gdsc pcie_3_gdsc = {
+ 		.name = "pcie_3_gdsc",
+ 	},
+ 	.pwrsts = PWRSTS_OFF_ON,
+-	.flags = POLL_CFG_GDSCR | ALWAYS_ON,
++	.flags = POLL_CFG_GDSCR,
+ };
+ 
+ static struct gdsc usb30_mp_gdsc = {
+-- 
+2.43.0
+

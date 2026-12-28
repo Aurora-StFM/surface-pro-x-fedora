@@ -83,6 +83,10 @@ done
 %ghost %dir /boot/dtb-%{kver}
 
 %changelog
+* Mon Dec 28 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
+- Let the unused PCIe 0, 1 and 3 power domains switch off; their always-on
+  flag kept CX up, so the AOSS never slept (patch 0048)
+
 * Sat Dec 26 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
 - Turn on event tracing (CONFIG_FTRACE, CONFIG_ENABLE_DEFAULT_TRACERS) to
   find what keeps waking the CPUs at idle
