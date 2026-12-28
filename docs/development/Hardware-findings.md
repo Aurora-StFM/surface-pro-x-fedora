@@ -455,6 +455,18 @@ Not taken yet: their UCSI fix (0015) doesn't apply to our tree; their Venus driv
   `gcc_qspi_cnoc_periph_ahb_clk`. Patch 0050 (-43) adds
   `clk_keep_unused=name,prefix*` to skip named clocks, to narrow it down
   one boot at a time.
+- Keeping QSPI, display, CPR, boot ROM, the PCIe TBU, the serial engines,
+  the NPU and even every PCIe clock still froze the boot (before the console
+  drew anything). Windows' ACPI tables ([linux-surface/acpidumps](https://github.com/linux-surface/acpidumps),
+  SQ1 and SQ2 alike) list in their PEP packages which clocks Windows turns on
+  for each device: every PCIe controller, the NVMe's (`PCI2`) included,
+  turns on `gcc_ufs_mem_clkref_en` and `gcc_ufs_card_clkref_en` and
+  `gcc_aggre_noc_pcie_tbu_clk`, none of which the Linux device tree gives
+  `pcie2`. The display (`GPU0`) turns on `disp_cc_mdss_rscc_ahb_clk`,
+  `disp_cc_mdss_rscc_vsync_clk` and `disp_cc_mdss_edp_gtc_clk`; `IC10` (an
+  I2C bus) the QUP wrap1 SE1 and SE4 clocks. No device lists the QSPI, CPR,
+  boot ROM or NPU clocks: the firmware owns those. Every failed test switched
+  the two "UFS" clkrefs off, which likely cuts the NVMe's reference clock.
 - The 60 Hz came from one tab: with the claude.ai tab in front, GPU
   interrupts stayed at 60/s; switching to another tab dropped them to
   10-15/s. A web page, not the kit. For power measurements, leave a static
