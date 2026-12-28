@@ -1,0 +1,50 @@
+From 55054bf335a5aebf821f285289f806355dd6c810 Mon Sep 17 00:00:00 2001
+From: Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 19:21:25 +0100
+Subject: [PATCH] HID: spi-hid: Read the chip select through
+ spi_get_chipselect()
+
+struct spi_device's chip_select became an array when SPI gained
+multiple chip selects, so the trace events assigned a pointer to an int.
+The file is only compiled with event tracing on, which is why it went
+unnoticed.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ drivers/hid/spi-hid/spi-hid_trace.h | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/hid/spi-hid/spi-hid_trace.h b/drivers/hid/spi-hid/spi-hid_trace.h
+index 7c96bf781..1421f7198 100755
+--- a/drivers/hid/spi-hid/spi-hid_trace.h
++++ b/drivers/hid/spi-hid/spi-hid_trace.h
+@@ -36,7 +36,7 @@ DECLARE_EVENT_CLASS(spi_hid_transfer,
+ 
+ 	TP_fast_assign(
+ 		__entry->bus_num = shid->spi->controller->bus_num;
+-		__entry->chip_select = shid->spi->chip_select;
++		__entry->chip_select = spi_get_chipselect(shid->spi, 0);
+ 		__entry->len = rx_len + tx_len;
+ 		__entry->ret = ret;
+ 
+@@ -94,7 +94,7 @@ DECLARE_EVENT_CLASS(spi_hid_irq,
+ 
+ 	TP_fast_assign(
+ 		__entry->bus_num = shid->spi->controller->bus_num;
+-		__entry->chip_select = shid->spi->chip_select;
++		__entry->chip_select = spi_get_chipselect(shid->spi, 0);
+ 		__entry->irq = irq;
+ 	),
+ 
+@@ -131,7 +131,7 @@ DECLARE_EVENT_CLASS(spi_hid,
+ 
+ 	TP_fast_assign(
+ 		__entry->bus_num = shid->spi->controller->bus_num;
+-		__entry->chip_select = shid->spi->chip_select;
++		__entry->chip_select = spi_get_chipselect(shid->spi, 0);
+ 		__entry->input_stage = shid->input_stage;
+ 		__entry->power_state = shid->power_state;
+ 		__entry->input_transfer_pending = shid->input_transfer_pending;
+-- 
+2.43.0
+

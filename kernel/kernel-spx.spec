@@ -84,6 +84,10 @@ done
 
 %changelog
 * Mon Dec 28 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
+- Fix the spi-hid trace events, which didn't compile with event tracing on
+  (-40 and -41 never built) (patch 0049)
+
+* Mon Dec 28 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
 - Let the unused PCIe 0, 1 and 3 power domains switch off; their always-on
   flag kept CX up, so the AOSS never slept (patch 0048)
 
