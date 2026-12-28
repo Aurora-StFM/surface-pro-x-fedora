@@ -75,9 +75,13 @@ case "$COMMAND" in
                 $1 == "devicetree" { next }
                 $1 == "options" {
                     line = $0
+                    # Check against the line as it grows, so an argument
+                    # listed twice (built in and in kernel-args) is added
+                    # once.
                     for (i = 1; i <= n; i++) {
                         found = 0
-                        for (j = 2; j <= NF; j++) if ($j == args[i]) found = 1
+                        m = split(line, have, " ")
+                        for (j = 2; j <= m; j++) if (have[j] == args[i]) found = 1
                         if (!found) line = line " " args[i]
                     }
                     print line

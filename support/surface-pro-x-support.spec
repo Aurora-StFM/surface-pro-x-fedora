@@ -1,5 +1,5 @@
 Name:           surface-pro-x-support
-Version:        1.32
+Version:        1.33
 Release:        1
 Summary:        Fedora integration for the Microsoft Surface Pro X
 License:        MIT
@@ -193,6 +193,10 @@ if [ $1 -eq 0 ]; then
 fi
 
 %changelog
+* Mon Dec 28 2026 Surface Pro X Fedora kit <spx@localhost> - 1.33-1
+- Don't add efi=novamap and clk_ignore_unused twice when they are both
+  built in and in /etc/surface-pro-x/kernel-args.
+
 * Mon Dec 28 2026 Surface Pro X Fedora kit <spx@localhost> - 1.32-1
 - The boot-entry plugin adds the arguments in /etc/surface-pro-x/kernel-args
   to its own instead of replacing them. Installs from the image have that
