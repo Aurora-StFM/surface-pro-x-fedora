@@ -15,7 +15,11 @@ KERNEL_VERSION="$2"
 DTB_REL="qcom/sc8180x-surface-pro-x.dtb"
 MODDIR="${SPX_TEST_ROOT:-}/usr/lib/modules/$KERNEL_VERSION"
 BOOTDIR="${SPX_TEST_ROOT:-}/boot"
-REQUIRED_ARGS="efi=novamap clk_ignore_unused"
+# fw_devlink.sync_state=timeout and deferred_probe_timeout=60: three devices
+# in the device tree never get a driver (video core, camera clock controller,
+# GMU), so the clock, bus and power-rail drivers would wait for them forever
+# and keep everything at maximum. After 60 s the kernel stops waiting.
+REQUIRED_ARGS="efi=novamap clk_ignore_unused fw_devlink.sync_state=timeout deferred_probe_timeout=60"
 [ -r /etc/surface-pro-x/kernel-args ] && REQUIRED_ARGS="$(tr '\n' ' ' < /etc/surface-pro-x/kernel-args)"
 
 log() { [ "${KERNEL_INSTALL_VERBOSE:-0}" -gt 0 ] && echo "surface-pro-x: $*"; return 0; }

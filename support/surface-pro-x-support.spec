@@ -1,5 +1,5 @@
 Name:           surface-pro-x-support
-Version:        1.30
+Version:        1.31
 Release:        1
 Summary:        Fedora integration for the Microsoft Surface Pro X
 License:        MIT
@@ -188,6 +188,12 @@ if [ $1 -eq 0 ]; then
 fi
 
 %changelog
+* Mon Dec 28 2026 Surface Pro X Fedora kit <spx@localhost> - 1.31-1
+- Boot with fw_devlink.sync_state=timeout deferred_probe_timeout=60: the
+  clock, interconnect and power-rail drivers stayed at their boot-time
+  maximum waiting for devices that never get a driver. Sleep power went
+  from about 1.5 W to 0.66 W.
+
 * Sat Dec 26 2026 Surface Pro X Fedora kit <spx@localhost> - 1.30-1
 - Drop surface-pro-x-video-sleep.service: the video core's firmware can't
   be started again after the driver is unloaded (TrustZone's second start
