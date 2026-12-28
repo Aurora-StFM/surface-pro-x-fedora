@@ -10,8 +10,8 @@
 #   sudo tools/boot-test.sh --clk-keep CLOCK[,CLOCK...]   (preset, see below)
 #   sudo tools/boot-test.sh --clean                        (delete test entries)
 #
-# --clk-keep removes clk_ignore_unused, rhgb and quiet, and adds
-# clk_keep_unused=<clocks> and clk_unused_debug=150 (each clock's name on
+# --clk-keep removes clk_ignore_unused and rhgb (keeping quiet), and adds
+# clk_keep_unused=<clocks> and clk_unused_debug=300 (each clock's name on
 # screen before it is switched off), for finding the clocks the firmware
 # needs (kernel -44 or later).
 #
@@ -32,8 +32,12 @@ while [ $# -gt 0 ]; do
         --add) add+=("$2"); shift 2 ;;
         --remove) remove+=("$2"); shift 2 ;;
         --clk-keep)
-            remove+=(clk_ignore_unused rhgb quiet)
-            add+=("clk_keep_unused=$2" clk_unused_debug=150 ignore_loglevel)
+            # Keep "quiet": without it the framebuffer console falls many
+            # seconds behind the kernel log, and a freeze at ~1 s happens
+            # before it has drawn anything. The clock names are printed at
+            # emergency level, which "quiet" still shows.
+            remove+=(clk_ignore_unused rhgb ignore_loglevel)
+            add+=("clk_keep_unused=$2" clk_unused_debug=300)
             shift 2 ;;
         --clean) clean=1; shift ;;
         -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
