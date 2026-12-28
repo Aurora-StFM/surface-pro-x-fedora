@@ -368,6 +368,18 @@ Not taken yet: their UCSI fix (0015) doesn't apply to our tree; their Venus driv
   Wi-Fi until a reboot. Left awake: GCC (a runtime-PM device that holds a CX
   vote since patch 0024) and the PCIe controller for the NVMe drive, both of
   which normally only let go in system sleep.
+- `power-states.py --sleep`, 638 s in s2idle (video core not loaded,
+  Wi-Fi taken down by NetworkManager): 3.6 W, while awake with the screen
+  off was 1.4-1.7 W. Each core entered its deepest s2idle state about once
+  and stayed there (the s2idle time counters stay near 0 because
+  sched_clock stops while all CPUs are frozen), so the CPUs sleep fine, but
+  `aosd`, `cxsd` and `ddr` stayed at 0. The CPU frequency driver's DDR votes
+  use the active-only tag (3), so they drop by themselves. The kit boots with
+  `clk_ignore_unused`, so clocks the boot firmware left running are never
+  switched off; `tools/power-leftovers.sh` lists them, with the power
+  domains, regulators and bus votes that are on. Googlebook OS (which boots
+  with `pd_ignore_unused`) also switches off the unused UFS GDSCs at GCC
+  probe (its patch 0018).
 - The 60 Hz came from one tab: with the claude.ai tab in front, GPU
   interrupts stayed at 60/s; switching to another tab dropped them to
   10-15/s. A web page, not the kit. For power measurements, leave a static

@@ -192,8 +192,12 @@ def report(a, b, asleep):
         print("   (not on battery or no change: no power figure; unplug the charger)")
 
     base = slept if asleep else awake
-    print(f"\n== CPU idle states (share of the {'suspended' if asleep else 'test'} time, "
-          "averaged over the cores of each type)")
+    if asleep:
+        print("\n== CPU idle states during sleep (one entry per core means it stayed "
+              "there; the time can't be measured while suspended)")
+    else:
+        print("\n== CPU idle states (share of the test time, "
+              "averaged over the cores of each type)")
     groups = {"small cores 0-3": range(0, 4), "big cores 4-7": range(4, 8)}
     names = sorted({n for (_, n) in b["cpuidle"]}, key=lambda n: (("s2idle" in n), n))
     for gname, cpus in groups.items():
@@ -206,7 +210,11 @@ def report(a, b, asleep):
                 ub, tb = b["cpuidle"].get((c, n), (0, 0))
                 du += ub - ua
                 dt += tb - ta
-            if base > 0:
+            if asleep:
+                # sched_clock stops while every CPU is frozen in s2idle, so
+                # the s2idle time counters stay near 0; only entries count.
+                print(f"   {gname:16} {n:24} entered {du} times")
+            elif base > 0:
                 share = dt / 1e6 / base / len(cpus) * 100
                 print(f"   {gname:16} {n:24} {share:6.1f}%  entered {du} times")
 
