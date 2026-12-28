@@ -1,5 +1,5 @@
 Name:           surface-pro-x-support
-Version:        1.31
+Version:        1.32
 Release:        1
 Summary:        Fedora integration for the Microsoft Surface Pro X
 License:        MIT
@@ -127,6 +127,11 @@ if [ -n "$sum" ] && [ "$sum" != "$(cat "$stamp" 2>/dev/null)" ]; then
     mkdir -p "$(dirname "$stamp")"
     echo "$sum" > "$stamp"
 fi
+# Bring the boot entries of installed kernels up to date with the kernel
+# arguments this version needs (the plugin only adds what's missing).
+for k in /usr/lib/modules/*.spx.*; do
+    [ -d "$k" ] && /usr/lib/kernel/install.d/95-surface-pro-x.install add "$(basename "$k")" >/dev/null 2>&1 || :
+done
 if [ $1 -eq 1 ]; then
     systemctl --no-reload preset rmtfs.service tqftpserv.service >/dev/null 2>&1 || :
 fi
@@ -188,6 +193,13 @@ if [ $1 -eq 0 ]; then
 fi
 
 %changelog
+* Mon Dec 28 2026 Surface Pro X Fedora kit <spx@localhost> - 1.32-1
+- The boot-entry plugin adds the arguments in /etc/surface-pro-x/kernel-args
+  to its own instead of replacing them. Installs from the image have that
+  file, so 1.31's new arguments never reached their boot entries.
+- Installing the package updates the boot entries of kernels already
+  installed.
+
 * Mon Dec 28 2026 Surface Pro X Fedora kit <spx@localhost> - 1.31-1
 - Boot with fw_devlink.sync_state=timeout deferred_probe_timeout=60: the
   clock, interconnect and power-rail drivers stayed at their boot-time

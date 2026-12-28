@@ -20,7 +20,11 @@ BOOTDIR="${SPX_TEST_ROOT:-}/boot"
 # GMU), so the clock, bus and power-rail drivers would wait for them forever
 # and keep everything at maximum. After 60 s the kernel stops waiting.
 REQUIRED_ARGS="efi=novamap clk_ignore_unused fw_devlink.sync_state=timeout deferred_probe_timeout=60"
-[ -r /etc/surface-pro-x/kernel-args ] && REQUIRED_ARGS="$(tr '\n' ' ' < /etc/surface-pro-x/kernel-args)"
+# /etc/surface-pro-x/kernel-args (written by the image builder) adds to
+# these; it used to replace them, so arguments added in a newer support
+# package never reached systems installed from an older image.
+[ -r "${SPX_TEST_ROOT:-}/etc/surface-pro-x/kernel-args" ] && \
+    REQUIRED_ARGS="$REQUIRED_ARGS $(tr '\n' ' ' < "${SPX_TEST_ROOT:-}/etc/surface-pro-x/kernel-args")"
 
 log() { [ "${KERNEL_INSTALL_VERBOSE:-0}" -gt 0 ] && echo "surface-pro-x: $*"; return 0; }
 
