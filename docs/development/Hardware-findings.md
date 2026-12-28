@@ -445,6 +445,16 @@ Not taken yet: their UCSI fix (0015) doesn't apply to our tree; their Venus driv
   s2idle from 94%: 0.62 W; `aosd`/`cxsd`/`ddr` still 0. Left: the clocks
   `clk_ignore_unused` keeps, and the NVMe's PCIe 2 link. Next test: one boot
   without `clk_ignore_unused`.
+- Without `clk_ignore_unused` (28 Dec, -42) the boot freezes about 1 s in:
+  RCU stalls on one CPU, and the CPU-frequency threads wait on a lock held
+  by `swapper/0:1` (the clock framework's prepare lock, held by
+  `clk_disable_unused()`). With `trace_event=clk:clk_disable_complete
+  tp_printk` the last clock switched off was `gcc_sdcc2_ahb_clk` (before it:
+  gpu_cc_cxo, the UFS and PCIe 0/1/3 clkrefs, the UFS symbol clocks,
+  `gcc_ufs_phy_ahb_clk`); in `clk_summary` order the next one is
+  `gcc_qspi_cnoc_periph_ahb_clk`. Patch 0050 (-43) adds
+  `clk_keep_unused=name,prefix*` to skip named clocks, to narrow it down
+  one boot at a time.
 - The 60 Hz came from one tab: with the claude.ai tab in front, GPU
   interrupts stayed at 60/s; switching to another tab dropped them to
   10-15/s. A web page, not the kit. For power measurements, leave a static

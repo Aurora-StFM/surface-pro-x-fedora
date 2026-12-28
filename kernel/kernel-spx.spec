@@ -84,6 +84,10 @@ done
 
 %changelog
 * Mon Dec 28 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
+- Add the clk_keep_unused= boot option, to find the clocks the firmware
+  needs so clk_ignore_unused can go (patch 0050)
+
+* Mon Dec 28 2026 Surface Pro X Fedora kit <spx@localhost> - %{kversion}-%{krelease}
 - Fix the spi-hid trace events, which didn't compile with event tracing on
   (-40 and -41 never built) (patch 0049)
 

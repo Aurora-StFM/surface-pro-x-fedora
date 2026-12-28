@@ -1,0 +1,92 @@
+From eef58d3bfe0b74f106041512032c5f250cf1255c Mon Sep 17 00:00:00 2001
+From: Aurora-StFM <84717132+Aurora-StFM@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 20:41:24 +0100
+Subject: [PATCH] clk: Add clk_keep_unused= to keep named clocks in
+ disable-unused
+
+clk_ignore_unused is all or nothing. On the Surface Pro X the boot
+firmware leaves about 50 clocks running that Linux doesn't use, and
+switching them all off freezes the machine right after
+gcc_sdcc2_ahb_clk, so the kit has to keep every one of them on.
+
+clk_keep_unused=name[,name...] skips just the named clocks (a trailing
+'*' matches a prefix), so the clocks the firmware depends on can be
+found by experiment, one boot each, without rebuilding the kernel.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ drivers/clk/clk.c | 44 ++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 44 insertions(+)
+
+diff --git a/drivers/clk/clk.c b/drivers/clk/clk.c
+index 85d2f2481..e01d78baa 100644
+--- a/drivers/clk/clk.c
++++ b/drivers/clk/clk.c
+@@ -1442,6 +1442,42 @@ static void clk_core_disable_unprepare(struct clk_core *core)
+ 	clk_core_unprepare_lock(core);
+ }
+ 
++static char *clk_keep_unused_list __initdata;
++
++/*
++ * clk_keep_unused=<name>[,<name>...]: leave these clocks alone in the
++ * disable-unused pass, as if they had CLK_IGNORE_UNUSED. A name ending in
++ * '*' matches every clock that starts with it. Lets a board find the few
++ * clocks the firmware relies on without keeping every clock on with
++ * clk_ignore_unused.
++ */
++static int __init clk_keep_unused_setup(char *s)
++{
++	clk_keep_unused_list = s;
++	return 1;
++}
++__setup("clk_keep_unused=", clk_keep_unused_setup);
++
++static bool __init clk_keep_unused(struct clk_core *core)
++{
++	const char *p = clk_keep_unused_list;
++	size_t len = strlen(core->name);
++
++	while (p && *p) {
++		const char *end = strchrnul(p, ',');
++		size_t n = end - p;
++
++		if (n && p[n - 1] == '*') {
++			if (!strncmp(p, core->name, n - 1))
++				return true;
++		} else if (n == len && !strncmp(p, core->name, n)) {
++			return true;
++		}
++		p = *end ? end + 1 : NULL;
++	}
++	return false;
++}
++
+ static void __init clk_unprepare_unused_subtree(struct clk_core *core)
+ {
+ 	struct clk_core *child;
+@@ -1457,6 +1493,9 @@ static void __init clk_unprepare_unused_subtree(struct clk_core *core)
+ 	if (core->flags & CLK_IGNORE_UNUSED)
+ 		return;
+ 
++	if (clk_keep_unused(core))
++		return;
++
+ 	if (clk_core_is_prepared(core)) {
+ 		trace_clk_unprepare(core);
+ 		if (core->ops->unprepare_unused)
+@@ -1488,6 +1527,11 @@ static void __init clk_disable_unused_subtree(struct clk_core *core)
+ 	if (core->flags & CLK_IGNORE_UNUSED)
+ 		goto unlock_out;
+ 
++	if (clk_keep_unused(core)) {
++		pr_info("clk: keeping %s as it is (clk_keep_unused)\n", core->name);
++		goto unlock_out;
++	}
++
+ 	/*
+ 	 * some gate clocks have special needs during the disable-unused
+ 	 * sequence.  call .disable_unused if available, otherwise fall
+-- 
+2.43.0
+
