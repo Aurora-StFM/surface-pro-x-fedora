@@ -396,6 +396,19 @@ Not taken yet: their UCSI fix (0015) doesn't apply to our tree; their Venus driv
   each (always tag) while awake. In `clk_summary`, clocks without an enable
   op (RPMh buffers, PHY clocks, sleep_clk, cpufreq) always show hardware
   enable `Y`; only gcc/dispcc clocks can be read back.
+- Nearly every interconnect node shows avg/peak `2147483647` (INT_MAX), also
+  nodes nothing uses (`slv_qhs_venus_cfg`, `mas_qxm_venus0`): the boot-time
+  "keep everything at maximum" vote that `icc_sync_state()` only drops once
+  every consumer of the provider has probed. Boot-on GDSCs stay on for the
+  same reason (`genpd->stay_on` until the GCC's `sync_state`). So
+  sync_state never ran for the interconnects or GCC. `fw_devlink.sync_state=
+  timeout` alone did nothing (no "Forcing sync_state()" messages): in this
+  kernel `fw_devlink_probing_done()`, which forces or reports pending
+  sync_states, only runs from the deferred-probe timeout, and with modules
+  `deferred_probe_timeout` defaults to -1 (never). The sleep in that boot
+  read 1.5 W from 75% charge; the earlier 3.5-4.7 W sleeps started at
+  95-100%, where the EC's energy estimate falls fast, so they likely
+  overstate it.
 - The 60 Hz came from one tab: with the claude.ai tab in front, GPU
   interrupts stayed at 60/s; switching to another tab dropped them to
   10-15/s. A web page, not the kit. For power measurements, leave a static
