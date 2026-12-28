@@ -380,6 +380,22 @@ Not taken yet: their UCSI fix (0015) doesn't apply to our tree; their Venus driv
   domains, regulators and bus votes that are on. Googlebook OS (which boots
   with `pd_ignore_unused`) also switches off the unused UFS GDSCs at GCC
   probe (its patch 0018).
+- `tools/power-leftovers.sh` (awake, screen on): power domains on with no
+  device: `ufs_phy_gdsc`, `ufs_card_2_gdsc` (the Surface has no UFS) and
+  `pcie_0_gdsc`, `pcie_1_gdsc`, `pcie_3_gdsc` (only PCIe 2, the NVMe drive,
+  is used), all children of CX. Clocks left running by the boot firmware
+  (kept by `clk_ignore_unused`): the UFS clocks (300 MHz AXI, ICE, UniPro),
+  the PCIe 0 and 3 clocks, the reference-clock enables for UFS and PCIe
+  0/1/3 and the PCIe 0/1/3 PHY refgen clocks, QSPI, SDCC2, QUP wrap1 SE4,
+  the NPU AXI source, the boot ROM and CPR clocks, and a few display clocks
+  (eDP GTC, RSCC, byte dividers). Linux only switches off a domain in system
+  sleep when it suspends the domain's devices, so device-less domains that
+  are on stay on, keep CX up and the AOSS can't sleep: the likely reason for
+  `aosd` 0. Googlebook OS collapses the unused UFS GDSCs at GCC probe.
+  Also: the three USB controllers vote 1 GB/s average, 2.5 GB/s peak to DDR
+  each (always tag) while awake. In `clk_summary`, clocks without an enable
+  op (RPMh buffers, PHY clocks, sleep_clk, cpufreq) always show hardware
+  enable `Y`; only gcc/dispcc clocks can be read back.
 - The 60 Hz came from one tab: with the claude.ai tab in front, GPU
   interrupts stayed at 60/s; switching to another tab dropped them to
   10-15/s. A web page, not the kit. For power measurements, leave a static

@@ -26,8 +26,12 @@ sudo -v || exit 1
 
     echo "== clocks running in hardware with no Linux user"
     echo "   (enable count 0 but hardware enable Y: left on by the boot firmware)"
+    echo "   GCC and display clock controller clocks (gcc_*, disp_cc_*) can be read back;"
+    echo "   the kernel prints Y for every clock it can't switch (RPMh buffers, PHY"
+    echo "   clocks, sleep_clk, cpufreq), so those are left out."
     sudo cat "$DBG/clk/clk_summary" 2>/dev/null |
-        awk 'NR > 3 && $2 == "0" && $9 == "Y" { printf "   %-40s rate %s\n", $1, $5 }'
+        awk 'NR > 3 && $2 == "0" && $9 == "Y" && $1 ~ /^(gcc_|disp_cc_|gpu_cc_|video_cc_|cam_cc_)/ {
+                 printf "   %-40s rate %s\n", $1, $5 }'
     echo
     echo "== clocks in use by Linux (enable count > 0)"
     sudo cat "$DBG/clk/clk_summary" 2>/dev/null |
@@ -49,5 +53,8 @@ sudo -v || exit 1
 } > "$OUT" 2>&1
 
 echo "Wrote $OUT ($(wc -l < "$OUT") lines)."
-echo "Clocks left running by the firmware: $(awk '/^== clocks running/{f=1;next} /^== /{f=0} f && NF' "$OUT" | grep -vc '(enable count')"
+echo "Clocks left running by the firmware: $(awk '/^== clocks running/{f=1;next} /^== /{f=0} f && / rate /' "$OUT" | wc -l)"
+echo "Power domains on with no device: $(awk '/^== power domains/{f=1;next} /^== /{f=0} f' "$OUT" |
+    awk '/^[^ ]/ { if (name != "" && !dev) print name; name = $1; dev = 0; next } /^    \// || /^    [a-z0-9]/ { dev = 1 } END { if (name != "" && !dev) print name }' |
+    grep -v '^power-domain' | tr '\n' ' ')"
 echo "Send the file back."
