@@ -440,6 +440,11 @@ Not taken yet: their UCSI fix (0015) doesn't apply to our tree; their Venus driv
   L0/L1 through s2idle by design (only its bus vote drops to 1 kB/s), so
   `pcie_2_gdsc` stays on under CX. The USB controllers' 1 GB/s votes are
   dropped in suspend (`dwc3_qcom_suspend()`).
+- Kernel -42 (patch 0048) with the sync_state options: no power domain is
+  on without a device any more (PCIe 0, 1, 3 and the UFS GDSCs are off).
+  s2idle from 94%: 0.62 W; `aosd`/`cxsd`/`ddr` still 0. Left: the clocks
+  `clk_ignore_unused` keeps, and the NVMe's PCIe 2 link. Next test: one boot
+  without `clk_ignore_unused`.
 - The 60 Hz came from one tab: with the claude.ai tab in front, GPU
   interrupts stayed at 60/s; switching to another tab dropped them to
   10-15/s. A web page, not the kit. For power measurements, leave a static
