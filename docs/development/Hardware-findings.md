@@ -466,7 +466,27 @@ Not taken yet: their UCSI fix (0015) doesn't apply to our tree; their Venus driv
   `disp_cc_mdss_rscc_vsync_clk` and `disp_cc_mdss_edp_gtc_clk`; `IC10` (an
   I2C bus) the QUP wrap1 SE1 and SE4 clocks. No device lists the QSPI, CPR,
   boot ROM or NPU clocks: the firmware owns those. Every failed test switched
-  the two "UFS" clkrefs off, which likely cuts the NVMe's reference clock.
+  the two "UFS" clkrefs off. (The NVMe turned out not to need them; see
+  below.)
+- Kernel -44 (patch 0051, `clk_unused_debug=<ms>`, with `quiet` kept so the
+  console isn't seconds behind) showed the clocks the boot can't lose:
+  `gcc_qspi*` (owned by the firmware; the -42 freeze) and
+  `gcc_disp_hf_axi_clk`/`gcc_disp_sf_axi_clk` (the display's path to memory:
+  the UEFI framebuffer is still being scanned out when disable-unused runs,
+  msm is a module and claims them seconds later). With those kept the boot
+  reaches Plasma with 36 clocks switched off (UFS, SD, PCIe 0/3, TBU, CPR,
+  boot ROM, NPU, QUP wrap1 SE4) and the NVMe works, but msm fails with
+  `disp_cc_mdss_edp_link_clk status stuck at 'off'`: the eDP PHY's reference
+  is one of the five clkref gates (`ufs_card`, `ufs_mem`, `pcie_0/1/3`;
+  not yet narrowed down). Keeping those too gives a working desktop with 19
+  firmware clocks left instead of 52. dispcc is a module, so display clock
+  controller clocks are never part of disable-unused.
+- Measured effect: none. s2idle 0.61 W (was 0.62 W), screen-off idle 1.20 W
+  (was 1.20 W), `aosd`/`cxsd` still 0. The clocks sit in power domains that
+  are off anyway. The kit keeps `clk_ignore_unused`; the boot options stay
+  in the kernel for later use. Remaining CX holder in s2idle: the NVMe's
+  PCIe 2, which `qcom_pcie_suspend_noirq()` keeps powered with the link up;
+  Windows' Modern Standby puts the link in L2 instead.
 - The 60 Hz came from one tab: with the claude.ai tab in front, GPU
   interrupts stayed at 60/s; switching to another tab dropped them to
   10-15/s. A web page, not the kit. For power measurements, leave a static
