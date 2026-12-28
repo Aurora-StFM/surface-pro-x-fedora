@@ -409,6 +409,22 @@ Not taken yet: their UCSI fix (0015) doesn't apply to our tree; their Venus driv
   read 1.5 W from 75% charge; the earlier 3.5-4.7 W sleeps started at
   95-100%, where the EC's energy estimate falls fast, so they likely
   overstate it.
+- The blockers (`/sys/class/devlink/*` links in state `available`: the
+  supplier is bound, the consumer never is): the video core
+  (`aa00000.video-codec`, its driver declines without the opt-in) holds GCC,
+  rpmhpd (`18200000.rsc:power-controller`), the apps SMMU, the
+  `1500000`, `1740000`, `9680000` and `mc-virt` interconnects and the video
+  clock controller; the camera clock controller (`ad00000`, driver
+  `camcc-sc8180x` not built: `CONFIG_SC_CAMCC_8180X` is off) holds GCC,
+  rpmhpd and the RPMh clocks; the GMU (`2c6a000.gmu`, never bound: the a6xx
+  driver takes it over with `of_find_device_by_node()`) holds GCC, the GPU
+  clock controller and the GPU SMMU. Until rpmhpd's `sync_state` runs,
+  `rpmhpd_aggregate_corner()` clamps every rail to its highest corner in both
+  the active and the sleep set ("Clamp to highest corner if sync_state
+  hasn't happened"), so CX and MX can never collapse: the root cause of
+  `aosd`/`cxsd`/`ddr` staying at 0. Test: `fw_devlink.sync_state=timeout
+  deferred_probe_timeout=60` on the kernel command line forces every pending
+  `sync_state` after 60 s.
 - The 60 Hz came from one tab: with the claude.ai tab in front, GPU
   interrupts stayed at 60/s; switching to another tab dropped them to
   10-15/s. A web page, not the kit. For power measurements, leave a static
