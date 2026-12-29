@@ -200,15 +200,16 @@ working install is in [Handover](development/Handover.md).
   [Hardware findings](development/Hardware-findings.md).
   `tools/power-states.py` shows which CPU idle, cluster and AOSS sleep
   states are reached, awake and asleep.
-- **Tablet control panel for Plasma.** Quick controls for using the Surface
-  as a tablet without the Type Cover: brightness and volume sliders, and
-  toggles such as rotation lock, Wi-Fi, Bluetooth, the on-screen keyboard
-  and the power profile, large enough for touch and one swipe or tap away.
-  Added 29 Dec 2026. To check first: what Plasma Mobile's action drawer
-  and Plasma's own system tray and widgets already offer on the desktop,
-  and whether this fits better as a Plasma widget, a part of
-  [Lambda Manager](https://github.com/Aurora-StFM/lambda-manager), or a
-  bowshock default.
+- **Tablet control panel for Plasma: Valance.** Started 29 Dec 2026 as a
+  separate widget, [Aurora-StFM/valance-kp](https://github.com/Aurora-StFM/valance-kp),
+  so it also works on other devices (the maintainer's PX13 with Bazzite).
+  A panel icon opens a large touch popup: brightness and volume sliders,
+  audio outputs, tiles for Wi-Fi, Bluetooth, airplane mode, rotation lock,
+  on-screen keyboard, power profile, night light, dark mode, do not disturb
+  and screenshot, the battery and media controls. Plain QML over D-Bus
+  (Plasma 6.4+), installed per user with `./install.sh`. Still to do: try
+  it on both devices, an RPM for the kit and bowshock, perhaps a swipe from
+  the screen edge to open it.
 - **GNOME performance.** GNOME felt slow in a short try on the Surface
   (29 Dec 2026), while Plasma runs well. Worth finding out why before
   bowshock's GNOME variant: compare frame times and CPU/GPU load with
