@@ -200,6 +200,30 @@ working install is in [Handover](development/Handover.md).
   [Hardware findings](development/Hardware-findings.md).
   `tools/power-states.py` shows which CPU idle, cluster and AOSS sleep
   states are reached, awake and asleep.
+- **Tablet control panel for Plasma.** Quick controls for using the Surface
+  as a tablet without the Type Cover: brightness and volume sliders, and
+  toggles such as rotation lock, Wi-Fi, Bluetooth, the on-screen keyboard
+  and the power profile, large enough for touch and one swipe or tap away.
+  Added 29 Dec 2026. To check first: what Plasma Mobile's action drawer
+  and Plasma's own system tray and widgets already offer on the desktop,
+  and whether this fits better as a Plasma widget, a part of
+  [Lambda Manager](https://github.com/Aurora-StFM/lambda-manager), or a
+  bowshock default.
+- **GNOME performance.** GNOME felt slow in a short try on the Surface
+  (29 Dec 2026), while Plasma runs well. Worth finding out why before
+  bowshock's GNOME variant: compare frame times and CPU/GPU load with
+  Plasma on the same tasks, check which renderer Mutter and GTK use on the
+  Adreno GPU (and that it isn't falling back to software rendering), and
+  look at known Mutter issues on Qualcomm/freedreno.
+- **DriftWood on-screen keyboard** (on the back burner since 29 Dec 2026).
+  An AOSP-style keyboard for Plasma in its own repository,
+  [Aurora-StFM/DriftWood](https://github.com/Aurora-StFM/DriftWood): AOSP's
+  suggestion engine and tablet layout in Plasma's colours, autocorrect with
+  undo, typing in Norwegian and English at once, split mode in landscape
+  and a tenkeyless terminal mode with real Ctrl/Alt keys. Works on the
+  Surface. Still to do: an RPM (and bowshock), going back into a word to
+  correct it, learning new words, sound and vibration feedback, and the
+  GNOME version (an IBus engine with a Shell extension).
 - **Lambda Manager.** A settings and status app for the Surface Pro X, laid
   out like Microsoft's Surface app on Windows, plus the kit's own controls
   (in the spirit of ROG Control Center for ASUS laptops). Started 13 Dec 2026
