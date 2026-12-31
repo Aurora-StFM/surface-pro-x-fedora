@@ -12,7 +12,7 @@ You need a PC running Fedora (Workstation, KDE or any other edition), about 50 G
 
    ```bash
    sudo dnf install -y git
-   git clone https://github.com/Aurora-StFM/surface-pro-x-fedora.git ~/surface-pro-x-fedora
+   git clone https://github.com/PolarisBa/surface-pro-x-fedora.git ~/surface-pro-x-fedora
    ```
 
 2. Install the build dependencies and build everything:

@@ -34,7 +34,7 @@ Put the kit in your Linux home folder. Don't use `/mnt/c/...`: Windows drives ar
 
 ```bash
 sudo dnf install -y git
-git clone https://github.com/Aurora-StFM/surface-pro-x-fedora.git ~/surface-pro-x-fedora
+git clone https://github.com/PolarisBa/surface-pro-x-fedora.git ~/surface-pro-x-fedora
 cd ~/surface-pro-x-fedora
 ./build.sh deps          # installs cross-compiler, rpm-build, qemu, ...
 sudo ./build.sh all      # kernel, firmware, support RPMs, then the image

@@ -27,7 +27,7 @@ git config --global user.name "Aurora-StFM"
 git config --global user.email "84717132+Aurora-StFM@users.noreply.github.com"
 
 cd ~
-gh repo clone Aurora-StFM/surface-pro-x-fedora surface-pro-x-fedora
+gh repo clone PolarisBa/surface-pro-x-fedora surface-pro-x-fedora
 cd surface-pro-x-fedora
 ./build.sh deps
 ```

@@ -63,7 +63,7 @@ Tested on an SQ1, last updated December 2026.
 
 ## Getting started
 
-The full guides are in the **[wiki](https://github.com/Aurora-StFM/surface-pro-x-fedora/wiki)**,
+The full guides are in the **[wiki](https://github.com/PolarisBa/surface-pro-x-fedora/wiki)**,
 which is generated from [`docs/`](docs/Home.md) in this repository.
 
 1. **[Build](docs/Building.md)** the packages and the USB image on a Fedora PC
@@ -109,8 +109,8 @@ The details and priorities are in the [Roadmap](docs/Roadmap.md).
 - [ ] Proximity sensor, compass together with the accelerometer
 - [ ] Audio DSP at boot, microphones (in testing)
 - [ ] Cameras, LTE
-- [ ] [Atomic images built for this hardware](https://github.com/Aurora-StFM/bowshock)
-- [ ] [Helper app](https://github.com/Aurora-StFM/lambda-manager) for the Surface's quirks and the Surface Pen
+- [ ] [Atomic images built for this hardware](https://github.com/PolarisBa/bowshock)
+- [ ] [Helper app](https://github.com/PolarisBa/lambda-manager) for the Surface's quirks and the Surface Pen
 
 ## License
 

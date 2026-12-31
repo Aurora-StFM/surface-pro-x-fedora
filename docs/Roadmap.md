@@ -201,7 +201,7 @@ working install is in [Handover](development/Handover.md).
   `tools/power-states.py` shows which CPU idle, cluster and AOSS sleep
   states are reached, awake and asleep.
 - **Tablet control panel for Plasma: Valance.** Started 29 Dec 2026 as a
-  separate widget, [Aurora-StFM/valance-kp](https://github.com/Aurora-StFM/valance-kp),
+  separate widget, [PolarisBa/valance-kp](https://github.com/PolarisBa/valance-kp),
   so it also works on other devices (the maintainer's PX13 with Bazzite).
   A panel icon opens a large touch popup: brightness and volume sliders,
   audio outputs, tiles for Wi-Fi, Bluetooth, airplane mode, rotation lock,
@@ -218,7 +218,7 @@ working install is in [Handover](development/Handover.md).
   look at known Mutter issues on Qualcomm/freedreno.
 - **DriftWood on-screen keyboard** (on the back burner since 29 Dec 2026).
   An AOSP-style keyboard for Plasma in its own repository,
-  [Aurora-StFM/DriftWood](https://github.com/Aurora-StFM/DriftWood): AOSP's
+  [PolarisBa/DriftWood](https://github.com/PolarisBa/DriftWood): AOSP's
   suggestion engine and tablet layout in Plasma's colours, autocorrect with
   undo, typing in Norwegian and English at once, split mode in landscape
   and a tenkeyless terminal mode with real Ctrl/Alt keys. Works on the
@@ -229,7 +229,7 @@ working install is in [Handover](development/Handover.md).
   out like Microsoft's Surface app on Windows, plus the kit's own controls
   (in the spirit of ROG Control Center for ASUS laptops). Started 13 Dec 2026
   in its own repository,
-  [Aurora-StFM/lambda-manager](https://github.com/Aurora-StFM/lambda-manager)
+  [PolarisBa/lambda-manager](https://github.com/PolarisBa/lambda-manager)
   (C++, Kirigami): Device, Battery, Performance (power profile, the EC's
   power mode, live clocks), Pen (Bluetooth status, battery, pairing,
   top-button commands through `lambda-manager-pen`) and Kit controls, with a
